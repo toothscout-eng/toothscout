@@ -61,13 +61,22 @@ function updateExpiry() {
   $('expiry-help').textContent = policy.help;
   updateGuidance();
 }
-$('kind').addEventListener('change', () => { $('expiry-choice').value = ''; updateExpiry(); });
+$('kind').addEventListener('change', () => { $('next-evidence').hidden = true; $('expiry-choice').value = ''; updateExpiry(); });
 $('expiry-choice').addEventListener('change', updateExpiry);
 
 // Links from Step 4 identify the exact document category; no second selection.
 // Invalid or missing category parameters retain the ordinary dropdown.
 const requestedKind = new URLSearchParams(window.location.search).get('kind');
 const knownKind = requestedKind && Object.hasOwn(EXPIRY, requestedKind);
+const ORDER = ['gdc','identity','proof_of_address','rtw','dbs','indemnity','hepb','bls','safeguarding','qualification','cv'];
+const wizardReturn = 'wizard.html?step=4';
+function nextEvidence() {
+  const index = ORDER.indexOf($('kind').value);
+  location.href = index >= 0 && index < ORDER.length - 1 ? 'evidence.html?kind=' + encodeURIComponent(ORDER[index+1]) : wizardReturn;
+}
+$('evidence-back').href = wizardReturn;
+$('next-evidence').addEventListener('click', nextEvidence);
+$('next-evidence').hidden = true;
 if (knownKind) {
   $('kind').value = requestedKind;
   $('kind-picker').classList.add('ts-evidence-hidden');
@@ -75,7 +84,8 @@ if (knownKind) {
   selected.classList.remove('ts-evidence-hidden');
   selected.textContent = 'Uploading: ' + $('kind').selectedOptions[0].textContent;
 }
-updateExpiry();
+if (!knownKind) { $('kind').value = ''; updateExpiry(); }
+else updateExpiry();
 
 async function refresh() {
   const {data,error} = await db.from('ts_nurse_evidence')
@@ -124,6 +134,8 @@ $('upload').addEventListener('submit', async event => {
     updateExpiry();
     message('Submitted for administrator review.');
     await refresh();
+    $('next-evidence').hidden = false;
+    $('next-evidence').textContent = ORDER.indexOf(kind) === ORDER.length - 1 ? 'Return to document checklist →' : 'Continue to next document →';
   } catch(error) {
     message('Error: ' + error.message,true);
     // An upload may have succeeded before a database insert failed.
