@@ -864,7 +864,7 @@ if (step === 5) {
       ['Travel distance', d.travel_distance || d.distance],
       ['Transport', d.transport || d.travel_methods]]],
     ['documents', 'Documents and professional references', []],
-    ['payment', 'Payment details', [['Bank details', state.bankReady ? 'Saved securely' : 'Not saved']]]
+    ['payment', 'Payment details', [['Bank details', state.bankReady ? 'Saved securely. To check or correct the full details, select Edit Payment details and re-enter them.' : 'Not saved']]]
   ];
   // Include every saved non-sensitive field, including reference fields and newer questions.
   const shown = new Set(reviewRows.flatMap(row => row[2].map(pair => pair[0])));
@@ -886,7 +886,7 @@ if (step === 5) {
       summary.append(line);
     }
     if(id==='documents') {
-      for(const [kind,kindLabel] of KINDS) {
+      for(const [kind,kindLabel] of KINDS.filter(([kind]) => kind !== 'qualification')) {
         const uploads=state.evidence.filter(item=>item.kind===kind).sort((a,b)=>String(b.uploaded_at||'').localeCompare(String(a.uploaded_at||'')));
         const latest=uploads[0];
         const line=document.createElement('p'); line.textContent=kindLabel+': '+(latest ? (latest.original_name||'Uploaded')+' ('+(latest.status||'pending')+')' : 'Not uploaded'); summary.append(line);
@@ -940,10 +940,11 @@ if (step === 5) {
   declarationLabel.append(
     declarationInput,
     document.createTextNode(
-      ' I confirm that the information and documents I have provided are accurate, that my professional references may be contacted for verification, and that I understand ToothScout must approve my application before I can undertake placements.'
+      ' I confirm that I have reviewed my application and, to the best of my knowledge, my information, documents, qualifications, references and payment details are accurate, complete and up to date. I understand ToothScout may verify these details and contact my referees. Missing or incorrect information may delay review while corrections are requested; unresolved material discrepancies may result in my application being declined after review. I will promptly report changes or errors. I understand I cannot undertake placements until approved.'
     )
   );
 
+  declarationInput.addEventListener('change', updateSubmitAvailability);
   p.append(declarationLabel);
 
   // ----------------------------------------------------------
@@ -968,6 +969,17 @@ if (step === 5) {
 
 }
   }
+  function updateSubmitAvailability() {
+    const button = $('#next');
+    if (!button || state.step !== 5) return;
+    const ready = Object.values(sectionChecks()).every(Boolean);
+    const declared = $('#declaration')?.checked === true;
+    button.disabled = state.busy || state.submitted || !ready || !declared;
+    button.setAttribute('aria-disabled', String(button.disabled));
+    button.style.opacity = button.disabled ? '0.45' : '1';
+    button.style.cursor = button.disabled ? 'not-allowed' : 'pointer';
+    button.style.backgroundColor = button.disabled ? '#98A2B3' : '';
+  }
   function render() {
     const panel = $('#panel');
     if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
@@ -983,6 +995,7 @@ if (step === 5) {
     if(back) { back.disabled=state.busy || state.step===0 || state.submitted; back.onclick=()=>navigate(state.step-1); }
     if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?'Submit application':'Save & continue →'; next.onclick=state.step===5?submit:()=>navigate(state.step+1); }
     updateProgress();
+    updateSubmitAvailability();
   }
   async function navigate(next) {
     if(state.busy) return;
@@ -1038,6 +1051,7 @@ if (step === 5) {
   }
   async function submit() {
     if(state.busy||state.submitted) return;
+    if(!Object.values(sectionChecks()).every(Boolean)) { toast('Complete all five onboarding sections before submitting.'); return; }
     if(!$('#declaration')?.checked) {toast('Please accept the accuracy and reference-contact declaration.');return;}
     state.busy=true;
     try {
