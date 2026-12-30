@@ -13,7 +13,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     // Override these mappings ONLY after checking pg_get_function_arguments().
     rpc: {
       load: { name: 'ts_onboarding_get_or_create', args: () => ({}) },
-      save: { name: 'ts_wizard_save', args: data => ({ p_answers: data, p_completed: validSections() }) },
+      save: { name: 'ts_wizard_save', args: data => ({ p_answers: data, p_completed: validSections().filter(section => ['personal','professional','availability','documents'].includes(section)) }) },
       bankStatus: { name: 'ts_bank_status', args: () => ({}) },
       bankSave: { name: 'ts_bank_save', args: data => ({ p_holder: data.holder, p_bank: data.name, p_sort: data.sort, p_account: data.account }) },
       submit: { name: 'ts_onboarding_submit', args: () => ({}) }
@@ -86,8 +86,16 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   }
   function parseDraft(data) {
     const record = Array.isArray(data) ? data[0] : data;
-    const possible = record?.answers ?? record?.draft ?? record?.wizard_data ?? record?.data ?? record?.onboarding_data ?? {};
+    const possible = record?.answers ?? {};
     return sanitize(typeof possible === 'string' ? JSON.parse(possible) : possible);
+  }
+  async function loadSavedAnswers() {
+    // The get_or_create RPC returns application status, not answers.
+    // The save RPC writes to ts_onboarding_wizard_drafts.
+    const { data, error } = await state.client.from('ts_onboarding_wizard_drafts')
+      .select('answers').eq('nurse_id', state.user.id).maybeSingle();
+    if (error) throw new Error('Cannot read saved draft. Check RLS SELECT policy on ts_onboarding_wizard_drafts: ' + error.message);
+    return parseDraft(data);
   }
   function completedReference(index) {
     const prefix = 'ref' + index + '_';
@@ -1003,7 +1011,7 @@ if (step === 5) {
       // Confirm that Supabase returns the saved answers before leaving the section.
       if (state.step <= 3) {
         try {
-          const loaded = parseDraft(await rpc('load'));
+          const loaded = await loadSavedAnswers();
           const expected = sanitize(state.draft);
           const keys = Object.keys(expected).filter(k => expected[k] !== undefined);
           if (!keys.every(k => JSON.stringify(loaded[k]) === JSON.stringify(expected[k]))) {
@@ -1063,7 +1071,7 @@ if (step === 5) {
       const result=await rpc('load');
       state.status=readStatus(result);
       if(['submitted','under_review','under review','pending_review','rejected'].includes(state.status)) {state.submitted=true;render();return;}
-      state.draft=parseDraft(result);
+      state.draft=await loadSavedAnswers();
       if (new URLSearchParams(location.search).get('step') === '4') state.step=3;
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
       if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
