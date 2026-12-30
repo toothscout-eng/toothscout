@@ -17,7 +17,7 @@
   </style>
 </head>
 <body>
-<header class="np-top"><a href="nurse-portal.html">Tooth<span>Scout</span></a><a href="wizard.html">Back to onboarding</a></header>
+<header class="np-top"><a href="nurse-portal.html">Tooth<span>Scout</span></a><a href="wizard.html?step=4">Back to document checklist</a></header>
 <main class="np-shell">
   <h1>My professional evidence</h1>
   <p>Upload your professional and compliance documents securely for ToothScout review.</p>
@@ -27,6 +27,7 @@
     <form id="upload">
       <label id="kind-picker">Document type
         <select name="kind" id="kind" required>
+          <option value="" selected disabled>Select document type</option>
           <option value="gdc">GDC registration evidence</option>
           <option value="identity">Proof of identity</option>
           <option value="proof_of_address">Proof of address</option>
@@ -63,6 +64,10 @@
       </label>
       <button id="upload-button" type="submit">Submit for review</button>
     </form>
+      <nav style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;align-items:center">
+        <a id="evidence-back" href="wizard.html?step=4" style="color:#087568;font-weight:700">← Back to document checklist</a>
+        <button id="next-evidence" type="button" hidden style="margin-left:auto;background:#00b3a7;color:#062c3c;border:0;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer">Continue to next document →</button>
+      </nav>
   </section>
   <section><h2>My submissions</h2><div id="records"></div></section>
 </main>
