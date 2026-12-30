@@ -3,3 +3,24 @@
 .evidence-list{display:grid;gap:10px;margin:18px 0}.evidence-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:center;background:#f2fbfa;border:1px solid #cfe9e7;border-radius:14px;padding:15px}.evidence-row a{grid-column:1/-1;color:#087c79;font-weight:700}.ts-evidence-status{font-size:12px;border-radius:20px;background:#e4efef;padding:6px 10px}.reference-card{border:1px solid #cfe9e7;border-radius:18px;margin:18px 0;padding:20px;min-width:0}.reference-card legend{font-weight:800;padding:0 8px}.evidence-links{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}.evidence-links a{border:1px solid #b4d7d5;padding:10px;border-radius:12px;color:#087c79}
 
 .other-field{margin-top:12px;padding:12px;background:#eefaf8;border-radius:12px}.other-field[hidden]{display:none!important}
+
+/* ToothScout travel slider: the visible rail ends at the actual thumb centres. */
+.ts-travel-range {
+  -webkit-appearance:none; appearance:none; display:block; width:100%;
+  height:24px; min-height:24px; padding:0; border:0; outline:0;
+  background:linear-gradient(to right,#0879ef 0%,#0879ef var(--travel-fill,0%),#d8e8eb var(--travel-fill,0%),#d8e8eb 100%) center / calc(100% - 18px) 6px no-repeat;
+  cursor:pointer; box-shadow:none;
+}
+.ts-travel-range::-webkit-slider-runnable-track {height:6px;background:transparent;border:0;}
+.ts-travel-range::-moz-range-track {height:6px;background:transparent;border:0;}
+.ts-travel-range::-moz-range-progress {background:transparent;}
+.ts-travel-range::-webkit-slider-thumb {
+  -webkit-appearance:none; appearance:none; width:18px;height:18px;border-radius:50%;
+  background:#0879ef;border:2px solid #fff;box-shadow:0 0 0 1px #0879ef;margin-top:-6px;
+}
+.ts-travel-range::-moz-range-thumb {
+  width:14px;height:14px;border-radius:50%;background:#0879ef;
+  border:2px solid #fff;box-shadow:0 0 0 1px #0879ef;
+}
+.ts-travel-range:focus-visible {outline:3px solid #b4f1e9;outline-offset:3px;}
+.travel-slider-labels {padding-inline:9px;}
