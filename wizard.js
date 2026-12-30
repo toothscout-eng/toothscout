@@ -701,7 +701,7 @@ if (step === 4) {
   const paymentDescription = document.createElement('p');
 
   paymentDescription.textContent = bankReady
-    ? 'Your payment details are saved securely. You do not need to enter them again. To replace them, complete the fields below and select Update payment details.'
+    ? 'Your payment details are saved securely. You do not need to enter them again. You can correct them below and select Save & continue.'
     : 'Please complete your bank details before submitting your application.';
 
   paymentStatus.append(
@@ -772,6 +772,7 @@ if (step === 4) {
       const saved = state.bankDetails;
       const fieldMap = { bank_holder: 'account_holder', bank_name: 'bank_name', bank_sort: 'sort_code', bank_account: 'account_number' };
       if (saved) input.value = String(saved[fieldMap[item.key]] ?? '');
+      input.addEventListener('input', updatePaymentContinue);
       if (item.key === 'bank_sort' || item.key === 'bank_account') {
         input.type = 'password';
         input.autocomplete = 'off';
@@ -814,25 +815,8 @@ if (step === 4) {
   p.append(paymentFields);
 
   // ----------------------------------------------------------
-  // SAVE BANK DETAILS
-  // ----------------------------------------------------------
-
-  const savePaymentButton = document.createElement('button');
-
-  savePaymentButton.type = 'button';
-
-  savePaymentButton.className = 'btn primary';
-
-        savePaymentButton.textContent = bankReady
-      ? 'Save changes to payment details'
-      : 'Save payment details securely';
-
-  savePaymentButton.addEventListener(
-    'click',
-    saveBank
-  );
-
-  p.append(savePaymentButton);
+  // Banking is saved by the existing Save & continue button.
+  // No separate save button or ordinary draft storage.
 
   const paymentNotice = document.createElement('p');
 
@@ -1003,7 +987,35 @@ if (step === 5) {
       const step = Number(value);
       return value !== null && Number.isInteger(step) && step >= 1 && step <= 6 ? step - 1 : 0;
     }
-    function updateSubmitAvailability() {
+    function paymentValues() {
+    const values = {};
+    document.querySelectorAll('#panel [data-bank]').forEach(input => {
+      values[input.dataset.bank] = input.value.trim();
+    });
+    return values;
+  }
+  function paymentValid(values) {
+    return filled(values.holder) && filled(values.name) &&
+      digits(values.sort).length === 6 && digits(values.account).length === 8;
+  }
+  function paymentChanged(values) {
+    const b = state.bankDetails;
+    return !b || values.holder !== b.account_holder || values.name !== b.bank_name ||
+      digits(values.sort) !== digits(b.sort_code) ||
+      digits(values.account) !== digits(b.account_number);
+  }
+  function updatePaymentContinue() {
+    if (state.step !== 4) return;
+    const button = $('#next');
+    if (!button) return;
+    const valid = paymentValid(paymentValues());
+    button.disabled = state.busy || state.submitted || !valid;
+    button.style.opacity = valid && !button.disabled ? '1' : '0.45';
+    button.style.cursor = button.disabled ? 'not-allowed' : 'pointer';
+    button.style.backgroundColor = button.disabled ? '#98A2B3' : '#00B3A4';
+    button.style.color = button.disabled ? '#344054' : '#002B40';
+  }
+  function updateSubmitAvailability() {
     const button = $('#next');
     if (!button || state.step !== 5) return;
     const ready = Object.values(sectionChecks()).every(Boolean);
@@ -1013,6 +1025,7 @@ if (step === 5) {
     button.style.opacity = button.disabled ? '0.45' : '1';
     button.style.cursor = button.disabled ? 'not-allowed' : 'pointer';
     button.style.backgroundColor = button.disabled ? '#98A2B3' : '';
+    button.style.color = '';
   }
   function render() {
     const panel = $('#panel');
@@ -1030,6 +1043,8 @@ if (step === 5) {
     if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?'Submit application':'Save & continue →'; next.onclick=state.step===5?submit:()=>navigate(state.step+1); }
     updateProgress();
     updateSubmitAvailability();
+    if (state.step === 4) updatePaymentContinue();
+    else if (next && state.step !== 5) { next.style.opacity = ""; next.style.cursor = ""; next.style.backgroundColor = ""; next.style.color = ""; }
   }
   async function navigate(next, sidebar=false) {
           if(state.busy || state.navigating) return;
@@ -1037,6 +1052,17 @@ if (step === 5) {
       try {
       clearTimeout(state.saveTimer);
     if(state.dirty || state.savePromise) { try { await saveDraft(); if(state.dirty) throw new Error('Unsaved changes remain'); } catch(e) { err('Unable to save before continuing',e); return; } }
+    if (state.step === 4 && next > 4) {
+      const values = paymentValues();
+      if (!paymentValid(values)) {
+        toast('Incomplete: Enter account holder, bank name, six-digit sort code and eight-digit account number.');
+        return;
+      }
+      if (paymentChanged(values)) {
+        const saved = await saveBank(values);
+        if (!saved) return;
+      }
+    }
     // Backwards navigation is always allowed. Forward navigation requires the current section.
     if (next > state.step && !sidebar) {
       if (state.step < 5) {
@@ -1070,24 +1096,26 @@ if (step === 5) {
           state.step=Math.max(0,Math.min(5,next)); syncStepUrl(); render(); window.scrollTo({top:0,behavior:'smooth'});
       } finally { state.navigating = false; }
     }
-    async function saveBank() {
-      if(state.busy) return;
-      const values={};
-      document.querySelectorAll('#panel [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
-      if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) {
-        toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return;
-      }
-      state.busy=true;
-      let savedSuccessfully = false;
+    async function saveBank(values) {
+      if (state.busy) return false;
+      state.busy = true;
       try {
-        await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)});
+        await rpc('bankSave', {
+          holder: values.holder, name: values.name,
+          sort: digits(values.sort), account: digits(values.account)
+        });
         await refreshBankDetails();
-        if(!state.bankReady) throw new Error('Bank save returned, but the saved bank record could not be retrieved.');
+        if (!state.bankReady || paymentChanged(values)) {
+          throw new Error('Saved payment details could not be verified. Please try again.');
+        }
         toast('Payment details saved securely');
-        savedSuccessfully = true;
-        // Do not advance automatically: the nurse may wish to verify the saved values.
-      } catch(e) { err('Bank details not confirmed as saved',e); }
-      finally { state.busy=false; if (savedSuccessfully) render(); }
+        return true;
+      } catch(e) {
+        err('Bank details not confirmed as saved', e);
+        return false;
+      } finally {
+        state.busy = false;
+      }
     }
     async function refreshBankDetails() {
       // Values are held in memory only. Never write to localStorage or onboarding draft.
