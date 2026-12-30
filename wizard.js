@@ -984,6 +984,35 @@ if (step === 5) {
     if(state.busy) return;
     clearTimeout(state.saveTimer);
     if(state.dirty || state.savePromise) { try { await saveDraft(); if(state.dirty) throw new Error('Unsaved changes remain'); } catch(e) { err('Unable to save before continuing',e); return; } }
+    // Backwards navigation is always allowed. Forward navigation requires the current section.
+    if (next > state.step) {
+      if (state.step < 5) {
+        const key = ['personal','professional','availability','documents','payment'][state.step];
+        if (!sectionChecks()[key]) {
+          const hints = [
+            'Complete your name, contact details and residential address before continuing.',
+            'Complete your GDC number, experience, software, specialisms and reception preference.',
+            'Select your working days, travel distance and transport method.',
+            'Upload the required evidence and complete both professional references.',
+            'Save your bank details before continuing.'
+          ];
+          toast('Incomplete: ' + hints[state.step]);
+          return;
+        }
+      }
+      // Confirm that Supabase returns the saved answers before leaving the section.
+      if (state.step <= 3) {
+        try {
+          const loaded = parseDraft(await rpc('load'));
+          const expected = sanitize(state.draft);
+          const keys = Object.keys(expected).filter(k => expected[k] !== undefined);
+          if (!keys.every(k => JSON.stringify(loaded[k]) === JSON.stringify(expected[k]))) {
+            toast('Save could not be verified. Your answers may not have been retained. Please stay on this page and check the Supabase onboarding record.');
+            return;
+          }
+        } catch(e) { err('Unable to verify saved answers', e); return; }
+      }
+    }
     state.step=Math.max(0,Math.min(5,next)); render(); window.scrollTo({top:0,behavior:'smooth'});
   }
   async function saveBank() {
@@ -1035,6 +1064,7 @@ if (step === 5) {
       state.status=readStatus(result);
       if(['submitted','under_review','under review','pending_review','rejected'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=parseDraft(result);
+      if (new URLSearchParams(location.search).get('step') === '4') state.step=3;
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
       if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
       try {await refreshEvidence();} catch(e) {err('Evidence could not be loaded',e);}
