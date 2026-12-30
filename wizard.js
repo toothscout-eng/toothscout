@@ -398,10 +398,12 @@ if (step === 2) {
   const slider = document.createElement('input');
 
   slider.type = 'range';
+  slider.className = 'ts-travel-range';
   slider.min = '0';
   slider.max = String(distances.length - 1);
   slider.step = '1';
   slider.value = String(initialIndex);
+  slider.style.setProperty('--travel-fill', (initialIndex / (distances.length - 1) * 100) + '%');
 
   slider.setAttribute(
     'aria-label',
@@ -413,6 +415,7 @@ if (step === 2) {
     const selected = distances[Number(slider.value)];
 
     draft.radius = selected;
+    slider.style.setProperty('--travel-fill', (Number(slider.value) / (distances.length - 1) * 100) + '%');
 
     distanceDisplay.textContent = distanceText(selected);
 
@@ -428,14 +431,9 @@ if (step === 2) {
   sliderLabels.style.display = 'flex';
   sliderLabels.style.justifyContent = 'space-between';
   sliderLabels.style.fontSize = '12px';
-  // Extend the native range by one thumb diameter so the thumb centre
-  // reaches the outermost label at either endpoint.
-  sliderLabels.style.paddingInline = '0';
-  slider.style.boxSizing = 'border-box';
-  slider.style.width = 'calc(100% + 16px)';
-  slider.style.marginLeft = '-8px';
-  slider.style.marginRight = '-8px';
-  slider.style.maxWidth = 'none';
+  sliderLabels.style.paddingInline = '9px';
+  slider.style.width = '100%';
+  slider.style.marginInline = '0';
 
   distances.forEach(distance => {
 
