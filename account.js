@@ -32,7 +32,10 @@ const safe = value =>
     }[character])
   );
 
-// Validate Supabase configuration
+// ============================================================
+// SUPABASE CONFIGURATION
+// ============================================================
+
 if (
   !SUPABASE_URL ||
   !SUPABASE_URL.startsWith('https://') ||
@@ -47,7 +50,10 @@ if (
   throw new Error('Supabase configuration missing');
 }
 
-// Initialise Supabase
+// ============================================================
+// INITIALISE SUPABASE
+// ============================================================
+
 const db = createClient(
   SUPABASE_URL,
   SUPABASE_PUBLISHABLE_KEY,
@@ -64,7 +70,10 @@ let user = null;
 let profile = null;
 let recovering = false;
 
-// Database function helper
+// ============================================================
+// DATABASE FUNCTION HELPER
+// ============================================================
+
 const rpc = async (name, args) => {
   const { data, error } = await db.rpc(name, args);
 
@@ -73,7 +82,10 @@ const rpc = async (name, args) => {
   return data;
 };
 
-// Retrieve or create account profile
+// ============================================================
+// RETRIEVE OR CREATE ACCOUNT PROFILE
+// ============================================================
+
 async function ensureProfile() {
 
   let { data, error } = await db
@@ -116,7 +128,10 @@ async function ensureProfile() {
   profile = data;
 }
 
-// Account refresh and automatic routing
+// ============================================================
+// ACCOUNT REFRESH AND AUTOMATIC ROUTING
+// ============================================================
+
 async function refresh() {
 
   if (recovering) return;
@@ -143,8 +158,10 @@ async function refresh() {
 
     await ensureProfile();
 
-    // ADMINISTRATOR
-    // Approved administrators enter the Control Centre.
+    // ========================================================
+    // ADMINISTRATOR ROUTING
+    // ========================================================
+
     if (
       profile.role === 'admin' &&
       profile.review === 'approved'
@@ -153,23 +170,43 @@ async function refresh() {
       return;
     }
 
-    // DENTAL NURSE
-    // Approved nurses enter their nurse portal.
-    // All other nurses enter the new guided onboarding.
-    // This uses the existing authenticated session.
+    // ========================================================
+    // NURSE ROUTING
+    // ========================================================
+
+    // Approved nurses enter their existing nurse portal.
+    //
+    // Nurses awaiting approval automatically enter
+    // the new ToothScout onboarding application.
+    //
+    // No separate login is required.
+    //
+    // The existing Supabase authentication session
+    // remains available across pages.
+
     if (profile.role === 'nurse') {
 
       if (profile.review === 'approved') {
-        window.location.replace('nurse-portal.html');
+
+        window.location.replace(
+          'nurse-portal.html'
+        );
+
       } else {
-        window.location.replace('wizard.html');
+
+        window.location.replace(
+          'application.html'
+        );
+
       }
 
       return;
     }
 
+    // ========================================================
     // DENTAL PRACTICE
-    // Preserve existing practice account functionality.
+    // ========================================================
+
     $('welcome').textContent =
       'Hello, ' + (profile.full_name || 'ToothScout member');
 
@@ -177,21 +214,30 @@ async function refresh() {
       profile.role + ' • ' + profile.review;
 
     if (profile.review === 'approved') {
+
       msg('Your account is approved.');
+
     } else {
+
       msg(
         'Your account is awaiting ToothScout review. You can sign in, but cannot publish shifts until approved.'
       );
+
     }
 
     await renderWork();
 
   } catch (error) {
+
     msg(error.message, true);
+
   }
 }
 
-// HTML helpers
+// ============================================================
+// HTML HELPERS
+// ============================================================
+
 const button = (text, action, id) =>
   `<button type="button" class="btn"
     data-action="${action}"
@@ -200,12 +246,18 @@ const button = (text, action, id) =>
 const card = body =>
   `<article class="ts-card">${body}</article>`;
 
-// Existing account operations
+// ============================================================
+// EXISTING ACCOUNT OPERATIONS
+// ============================================================
+
 async function renderWork() {
 
   let html = '';
 
+  // ========================================================
   // PRACTICE OPERATIONS
+  // ========================================================
+
   if (profile.role === 'practice') {
 
     html = '<h3>Post a shift</h3>';
@@ -320,8 +372,10 @@ async function renderWork() {
     }
   }
 
+  // ========================================================
   // NURSE OPERATIONS
-  // Normally accessed through the dedicated nurse portal.
+  // ========================================================
+
   else if (profile.role === 'nurse') {
 
     const { data: jobs, error } = await db
@@ -384,11 +438,15 @@ async function renderWork() {
     }
   }
 
+  // ========================================================
   // ADMINISTRATOR OPERATIONS
+  // ========================================================
+
   else if (profile.role === 'admin') {
 
     const [profiles, jobs, applications] =
       await Promise.all([
+
         db.from('ts_profiles')
           .select('*')
           .order('created_at', { ascending: false }),
@@ -400,6 +458,7 @@ async function renderWork() {
         db.from('ts_applications')
           .select('*')
           .order('created_at', { ascending: false })
+
       ]);
 
     for (const result of [profiles, jobs, applications]) {
@@ -470,7 +529,10 @@ async function renderWork() {
   $('work').innerHTML = html;
 }
 
-// Form submission helper
+// ============================================================
+// FORM SUBMISSION HELPER
+// ============================================================
+
 const submit = async (form, handler) => {
 
   const button = form.querySelector(
@@ -480,15 +542,24 @@ const submit = async (form, handler) => {
   if (button) button.disabled = true;
 
   try {
+
     await handler(new FormData(form));
+
   } catch (error) {
+
     msg(error.message, true);
+
   } finally {
+
     if (button) button.disabled = false;
+
   }
 };
 
-// Registration
+// ============================================================
+// REGISTRATION
+// ============================================================
+
 $('register').addEventListener('submit', event => {
 
   event.preventDefault();
@@ -523,7 +594,10 @@ $('register').addEventListener('submit', event => {
   });
 });
 
-// Login
+// ============================================================
+// LOGIN
+// ============================================================
+
 $('login').addEventListener('submit', event => {
 
   event.preventDefault();
@@ -543,15 +617,20 @@ $('login').addEventListener('submit', event => {
   });
 });
 
-// Forgotten password
+// ============================================================
+// FORGOTTEN PASSWORD
+// ============================================================
+
 $('forgot').addEventListener('click', async () => {
 
   const email =
     $('login').elements.email.value;
 
   if (!email) {
+
     msg('Enter your email in the login form first.', true);
     return;
+
   }
 
   const { error } =
@@ -571,7 +650,10 @@ $('forgot').addEventListener('click', async () => {
   );
 });
 
-// Reset password
+// ============================================================
+// RESET PASSWORD
+// ============================================================
+
 $('reset').addEventListener('submit', event => {
 
   event.preventDefault();
@@ -595,7 +677,10 @@ $('reset').addEventListener('submit', event => {
   });
 });
 
-// Sign out
+// ============================================================
+// SIGN OUT
+// ============================================================
+
 $('logout').addEventListener('click', async () => {
 
   await db.auth.signOut();
@@ -603,7 +688,10 @@ $('logout').addEventListener('click', async () => {
   await refresh();
 });
 
-// Practice shift submission
+// ============================================================
+// PRACTICE SHIFT SUBMISSION
+// ============================================================
+
 $('work').addEventListener('submit', event => {
 
   if (event.target.id !== 'job') return;
@@ -629,7 +717,10 @@ $('work').addEventListener('submit', event => {
   });
 });
 
-// Operational actions
+// ============================================================
+// OPERATIONAL ACTIONS
+// ============================================================
+
 $('work').addEventListener('click', async event => {
 
   const button = event.target.closest(
@@ -709,7 +800,10 @@ $('work').addEventListener('click', async event => {
   }
 });
 
-// Password recovery event
+// ============================================================
+// PASSWORD RECOVERY EVENT
+// ============================================================
+
 db.auth.onAuthStateChange(event => {
 
   if (event === 'PASSWORD_RECOVERY') {
@@ -724,5 +818,8 @@ db.auth.onAuthStateChange(event => {
   }
 });
 
-// Initialise
+// ============================================================
+// INITIALISE
+// ============================================================
+
 await refresh();
