@@ -1160,7 +1160,7 @@ if (step === 5) {
     masked(); summary.append(holder,bank,sort,account,reveal); container.append(summary);
   }
   function readBankStatus(data) { const row=Array.isArray(data)?data[0]:data; return row===true || row?.saved===true || row?.has_bank_details===true || row?.ready===true || row?.bank_ready===true; }
-  function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
+  function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.state || row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
   async function refreshEvidence() {
     // Read-only query. Must match the existing evidence table's user linkage and RLS.
     const result=await state.client.from('ts_nurse_evidence').select('*').eq('nurse_id',state.user.id);
