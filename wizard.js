@@ -32,11 +32,33 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const has = (key, value) => arr(state.draft[key]).includes(value);
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(value));
   const digits = value => text(value).replace(/\D/g, '');
+  let notificationTimer = null;
   const toast = message => {
     const node = $('#alert');
-    if(node) { node.textContent = message; node.setAttribute('role','status'); }
     const status = $('#saveState');
-    if(status) status.textContent = message;
+    const error = /failed|could not|unable|missing|not found|error|incomplete|unsaved|outstanding/i.test(message);
+    const pending = /saving|pending|checking/i.test(message) && !error;
+    const success = !error && !pending;
+    if(status) {
+      status.textContent = message;
+      status.style.color = error ? '#B42318' : pending ? '#175CD3' : '#087568';
+    }
+    if(!node) return;
+    clearTimeout(notificationTimer);
+    node.textContent = (success ? '✓ ' : error ? '⚠ ' : '') + message;
+    node.setAttribute('role', error ? 'alert' : 'status');
+    node.style.setProperty('background-color',error ? '#FEECEB' : pending ? '#EAF3FF' : '#E5F7F1','important');
+    node.style.setProperty('color',error ? '#B42318' : pending ? '#175CD3' : '#087568','important');
+    node.style.setProperty('border-color',error ? '#FECACA' : pending ? '#BFDBFE' : '#B5E5D6','important');
+    node.style.borderRadius = '12px';
+    node.style.padding = '12px 16px';
+    node.style.transition = 'opacity 250ms ease';
+    node.style.opacity = '1';
+    node.style.display = 'block';
+    if(success) notificationTimer = setTimeout(() => {
+      node.style.opacity = '0';
+      setTimeout(() => { if(node.style.opacity === '0') node.style.display = 'none'; },260);
+    },3000);
   };
   const err = (context, error) => { console.error('[ToothScout] ' + context, error); state.lastError = context + ': ' + (error?.message || String(error)); toast(state.lastError); };
   function sanitize(input) {
@@ -108,6 +130,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     if(!state.dirty) return;
     const snapshot = JSON.stringify(sanitize(state.draft));
     state.saving = true;
+    toast('Saving your changes…');
     state.savePromise = (async () => {
       try {
         await rpc('save', JSON.parse(snapshot));
