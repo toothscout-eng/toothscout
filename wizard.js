@@ -13,9 +13,9 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     // Override these mappings ONLY after checking pg_get_function_arguments().
     rpc: {
       load: { name: 'ts_onboarding_get_or_create', args: () => ({}) },
-      save: { name: 'ts_wizard_save', args: data => ({ p_answers: data }) },
+      save: { name: 'ts_wizard_save', args: data => ({ p_answers: data, p_completed: validSections() }) },
       bankStatus: { name: 'ts_bank_status', args: () => ({}) },
-      bankSave: { name: 'ts_bank_save', args: data => ({ p_account_holder: data.holder, p_bank_name: data.name, p_sort_code: data.sort, p_account_number: data.account }) },
+      bankSave: { name: 'ts_bank_save', args: data => ({ p_holder: data.holder, p_bank: data.name, p_sort: data.sort, p_account: data.account }) },
       submit: { name: 'ts_onboarding_submit', args: () => ({}) }
     }
   }, window.TS_WIZARD_CONFIG || {});
@@ -387,6 +387,10 @@ if (step === 2) {
   sliderLabels.style.display = 'flex';
   sliderLabels.style.justifyContent = 'space-between';
   sliderLabels.style.fontSize = '12px';
+  // Match labels to the centres of the native range thumb at each end.
+  sliderLabels.style.paddingInline = '8px';
+  slider.style.width = '100%';
+  slider.style.marginInline = '0';
 
   distances.forEach(distance => {
 
