@@ -1,3 +1,5 @@
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 /* ToothScout nurse onboarding - reconstructed complete wizard.js
  * IMPORTANT: RPC argument names and database return shapes must be verified
  * against the live Supabase definitions before production use.
@@ -30,7 +32,12 @@
   const has = (key, value) => arr(state.draft[key]).includes(value);
   const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(value));
   const digits = value => text(value).replace(/\D/g, '');
-  const toast = message => { const node = $('#ts-wizard-message'); if(node) { node.textContent = message; node.setAttribute('role','status'); } else console.info('[ToothScout]', message); };
+  const toast = message => {
+    const node = $('#alert');
+    if(node) { node.textContent = message; node.setAttribute('role','status'); }
+    const status = $('#saveState');
+    if(status) status.textContent = message;
+  };
   const err = (context, error) => { console.error('[ToothScout] ' + context, error); state.lastError = context + ': ' + (error?.message || String(error)); toast(state.lastError); };
   function sanitize(input) {
     const clean = {};
@@ -41,8 +48,10 @@
     return clean;
   }
   function client() {
-    // Reuse the existing authenticated Supabase client; do not create a second auth session.
-    return window.tsSupabase || window.supabaseClient || window.sb || window.supabase?.auth && window.supabase?.rpc && window.supabase || null;
+    if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) throw new Error('Supabase configuration missing');
+    return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
   }
   async function rpc(key, payload) {
     const entry = CONFIG.rpc[key];
@@ -140,12 +149,18 @@
   }
   function paragraph(parent,value) { parent.append(el('p','',value)); }
   function updateProgress() {
-    const percent=percentage();
-    const ring=$('#progressRing') || $('#progress-ring') || $('.progress-ring');
-    const label=$('#progressPercent') || $('#progress-percent') || $('.progress-percent');
-    if(label) label.textContent=percent+'%';
-    if(ring) { ring.style.setProperty('--progress',percent+'%'); ring.setAttribute('aria-valuenow',String(percent)); }
-    const status=$('#ts-section-progress'); if(status) status.textContent=validSections().length+' of 5 sections complete';
+    const percent = percentage();
+    const label = $('#pct'); if(label) label.textContent = percent + '%';
+    const ring = $('#ring'); if(ring) { ring.style.setProperty('--progress',percent+'%'); ring.setAttribute('aria-valuenow',String(percent)); }
+    const fill = $('#fill'); if(fill) fill.style.width = percent + '%';
+    const counter = $('#counter'); if(counter) counter.textContent = 'STEP '+(state.step+1)+' OF 6';
+    const steps = $('#steps'); if(steps) {
+      steps.replaceChildren();
+      TITLES.forEach((title,i) => {
+        const row=el('div','step'+(i===state.step?' active':'')+(i<state.step?' done':''),title);
+        steps.append(row);
+      });
+    }
   }
   function referenceFields(index) {
     const box=el('fieldset','reference-card'); box.append(el('legend','','Reference '+index)); const grid=el('div','fields');
@@ -902,18 +917,21 @@ if (step === 5) {
 
 }
   }
-  function ensureUI() {
-    let root=$('#ts-wizard-app'); if(!root) { root=el('section','ts-wizard-app'); root.id='ts-wizard-app'; const target=$('main') || document.body; target.append(root); }
-    if(!$('#ts-wizard-message')) { const msg=el('p','hint'); msg.id='ts-wizard-message'; msg.setAttribute('role','status'); root.append(msg); }
-    return root;
-  }
   function render() {
-    const root=ensureUI(); let body=$('#ts-wizard-content'); if(!body) { body=el('div'); body.id='ts-wizard-content'; root.append(body); } body.replaceChildren();
-    if(state.submitted) { body.append(el('h2','','Application submitted / Under review'),el('p','','Your application has been received. ToothScout will review it and contact you if further information is required.')); updateProgress(); return; }
-    const heading=el('h2','',TITLES[state.step]); const p=el('div','wizard-panel'); const f=el('div','fields'); body.append(heading,p,f); renderStep(p,f);
-    const nav=el('div','wizard-actions'); if(state.step>0) { const back=el('button','btn','Back'); back.type='button'; back.addEventListener('click',()=>navigate(state.step-1)); nav.append(back); }
-    const next=el('button','btn primary',state.step===5?'Submit application':'Save and Continue'); next.type='button'; next.disabled=state.busy; next.addEventListener('click',state.step===5?submit:()=>navigate(state.step+1)); nav.append(next); body.append(nav);
-    const status=el('div','hint'); status.id='ts-section-progress'; body.append(status); updateProgress();
+    const panel = $('#panel');
+    if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
+    panel.replaceChildren();
+    if(state.submitted) {
+      panel.append(el('h2','','Application submitted / Under review'),el('p','','Your application has been received. ToothScout will review it and contact you if further information is required.'));
+    } else {
+      const p=el('div','wizard-panel'); const f=el('div','fields');
+      panel.append(el('h2','',TITLES[state.step]),p,f);
+      renderStep(p,f);
+    }
+    const back=$('#back'), next=$('#next');
+    if(back) { back.disabled=state.busy || state.step===0 || state.submitted; back.onclick=()=>navigate(state.step-1); }
+    if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?'Submit application':'Save & continue →'; next.onclick=state.step===5?submit:()=>navigate(state.step+1); }
+    updateProgress();
   }
   async function navigate(next) {
     if(state.busy) return;
@@ -923,7 +941,7 @@ if (step === 5) {
   }
   async function saveBank() {
     if(state.busy) return;
-    const values={}; document.querySelectorAll('#ts-wizard-content [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
+    const values={}; document.querySelectorAll('#panel [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
     if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) { toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return; }
     state.busy=true;
     try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
@@ -957,14 +975,18 @@ if (step === 5) {
     } catch(e) {err('Submission not confirmed',e);} finally {state.busy=false;}
   }
   async function init() {
-    ensureUI(); state.client=client();
+    state.client=client();
     if(!state.client?.auth?.getUser || !state.client?.rpc) { toast('Existing Supabase client not found. Check the script initialization in wizard.html.'); return; }
     try {
       const {data,error}=await state.client.auth.getUser(); if(error) throw error;
       if(!data?.user) {location.href=CONFIG.loginPage;return;} state.user=data.user;
-      const result=await rpc('load'); state.status=readStatus(result);
-      if(['approved','active'].includes(state.status)) {location.href=CONFIG.approvedPage;return;}
-      if(['submitted','under_review','under review','pending_review','rejected','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
+      const profileResult=await state.client.from('ts_profiles').select('role,review').eq('id',state.user.id).maybeSingle();
+      if(profileResult.error) throw profileResult.error;
+      if(!profileResult.data || profileResult.data.role !== 'nurse') throw new Error('Nurse profile not found');
+      if(profileResult.data.review === 'approved') {location.replace(CONFIG.approvedPage);return;}
+      const result=await rpc('load');
+      state.status=readStatus(result);
+      if(['submitted','under_review','under review','pending_review','rejected'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=parseDraft(result);
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
       if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
