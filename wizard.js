@@ -696,7 +696,7 @@ if (step === 4) {
   const paymentDescription = document.createElement('p');
 
   paymentDescription.textContent = bankReady
-    ? 'Your bank details have been recorded. You can update them below if necessary.'
+    ? 'Your bank details are securely recorded. For security, the fields below are blank; only complete them if you need to replace your saved details.'
     : 'Please complete your bank details before submitting your application.';
 
   paymentStatus.append(
@@ -1004,7 +1004,7 @@ if (step === 5) {
     state.busy=true;
     try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
     catch(e) { err('Bank details not confirmed as saved',e); }
-    finally { state.busy=false; }
+    finally { state.busy=false; render(); }
   }
   function readBankStatus(data) { const row=Array.isArray(data)?data[0]:data; return row===true || row?.saved===true || row?.has_bank_details===true || row?.ready===true || row?.bank_ready===true; }
   function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
@@ -1030,7 +1030,7 @@ if (step === 5) {
       const resultStatus=readStatus(response);
       if(!['submitted','under_review','under review','pending_review'].includes(resultStatus)) throw new Error('Submission RPC did not return a confirmed submitted status. Check the application in Supabase before retrying.');
       state.submitted=true; state.status=resultStatus; render(); toast('Application submitted successfully');
-    } catch(e) {err('Submission not confirmed',e);} finally {state.busy=false;}
+    } catch(e) {err('Submission not confirmed',e);} finally {state.busy=false; render();}
   }
   async function init() {
     state.client=client();
