@@ -25,7 +25,9 @@ try {
   user = u;
  hide('auth-area',!u);hide('dashboard',!!u);hide('reset-area',false);
  if(!u){msg('Register or sign in to continue.');return}
- await ensureProfile();$('welcome').textContent='Hello, '+profile.full_name;$('badge').textContent=profile.role+' • '+profile.review;
+ await ensureProfile();
+ if(profile.role==='admin' && profile.review==='approved'){window.location.replace('admin.html');return;}
+ $('welcome').textContent='Hello, '+profile.full_name;$('badge').textContent=profile.role+' • '+profile.review;
  msg(profile.review==='approved'?'Your account is approved.':'Your account is awaiting ToothScout review. You can sign in, but cannot book or publish until approved.');
  await renderWork();
  }catch(e){msg(e.message,true)}
@@ -69,3 +71,4 @@ $('work').addEventListener('submit',e=>{if(e.target.id!=='job')return;e.preventD
 $('work').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;b.disabled=true;try{const id=b.dataset.id;const calls={apply:['ts_apply',{p_job:id}],select:['ts_practice_select',{p_application:id}],approve:['ts_admin_review',{p_user:id,p_review:'approved'}],reject:['ts_admin_review',{p_user:id,p_review:'rejected'}],publish:['ts_admin_publish',{p_job:id}],propose:['ts_admin_propose',{p_application:id}],confirm:['ts_admin_confirm',{p_job:id}]};const [fn,args]=calls[b.dataset.action];await rpc(fn,args);msg('Action recorded. ToothScout remains responsible for final booking confirmation.');await renderWork()}catch(err){msg(err.message,true)}finally{b.disabled=false}});
 db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){recovering=true;hide('auth-area',false);hide('dashboard',false);hide('reset-area',true);msg('Enter your new password.')}});
 await refresh();
+
