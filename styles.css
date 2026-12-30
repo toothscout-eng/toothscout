@@ -258,14 +258,14 @@ animation:phoneFloat 6s ease-in-out infinite;
     padding:10px 16px;
     font-size:14px;
 }
-``
+`
 
 .nurse-phone .shift{
     min-height:auto !important;
     padding-top:12px;
     padding-bottom:12px;
 }
-``
+`
 
 /* NURSE PAGE ONLY */
 
@@ -446,3 +446,6 @@ body{
   }
 
 }
+
+/* Account extension, intentionally isolated from original page styles */
+.ts-panel{max-width:1050px;margin:0 auto;padding:35px;background:white;border-radius:24px;color:#0d2940;box-shadow:0 20px 60px #00152225}.ts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.ts-panel label{display:block;font-weight:700;font-size:13px;margin:12px 0}.ts-panel input,.ts-panel select,.ts-panel textarea{display:block;width:100%;padding:12px;border:1px solid #b7ced1;border-radius:9px;margin-top:6px}.ts-panel textarea{min-height:85px}.ts-panel button{margin:6px 6px 6px 0}.ts-panel .btn:disabled{opacity:.55;cursor:not-allowed}.ts-card{border:1px solid #d4e6e7;border-radius:14px;padding:18px;margin:15px 0;background:#f7fbfb}.ts-muted{color:#496674}.ts-status{padding:12px;border-radius:10px;background:#e6f7f6;margin:12px 0;white-space:pre-wrap}.ts-error{background:#ffe9e5;color:#802b20}.ts-hide{display:none!important}.ts-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.ts-pill{background:#e6f7f6;color:#006c65;border-radius:20px;padding:3px 10px;font-size:12px}.ts-panel h2{font-size:28px;letter-spacing:-1px}.ts-panel h3{margin:10px 0}.ts-panel button{cursor:pointer}.ts-panel button:focus-visible,.ts-panel a:focus-visible{outline:3px solid #00b8a9;outline-offset:3px}@media(max-width:650px){.ts-grid{grid-template-columns:1fr}.ts-panel{padding:18px}}
