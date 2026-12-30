@@ -605,3 +605,126 @@ if (step === 4) {
   p.append(paymentNotice);
 
 }
+// ============================================================
+// STEP 6 - REVIEW AND SUBMIT
+// ============================================================
+
+if (step === 5) {
+
+  paragraph(
+    p,
+    'Review your onboarding information before submitting your application to ToothScout.'
+  );
+
+  // ----------------------------------------------------------
+  // APPLICATION COMPLETION SUMMARY
+  // ----------------------------------------------------------
+
+  const completed = validSections();
+
+  const reviewSections = [
+    ['personal', 'About you'],
+    ['professional', 'Professional profile'],
+    ['availability', 'Availability and travel'],
+    ['documents', 'Documents and references'],
+    ['payment', 'Payment details']
+  ];
+
+  for (const [id, label] of reviewSections) {
+
+    const summary = document.createElement('div');
+
+    summary.className = 'summary';
+
+    const title = document.createElement('strong');
+
+    title.textContent = label;
+
+    const status = document.createElement('small');
+
+    const isComplete = completed.includes(id);
+
+    status.textContent = isComplete
+      ? 'Complete ✓'
+      : 'Information outstanding';
+
+    status.style.color = isComplete
+      ? '#008f83'
+      : '#b45309';
+
+    summary.append(title, status);
+
+    p.append(summary);
+  }
+
+  // ----------------------------------------------------------
+  // COMPLIANCE VERIFICATION NOTICE
+  // ----------------------------------------------------------
+
+  const verificationNotice = document.createElement('div');
+
+  verificationNotice.className = 'summary';
+
+  const verificationTitle = document.createElement('strong');
+
+  verificationTitle.textContent =
+    'What happens after submission?';
+
+  verificationNotice.append(verificationTitle);
+
+  paragraph(
+    verificationNotice,
+    'ToothScout will review your professional registration, identity, proof of address, compliance documents and professional references.'
+  );
+
+  paragraph(
+    verificationNotice,
+    'We may contact you if additional information is required. You will not be able to undertake shifts until your application has been approved.'
+  );
+
+  p.append(verificationNotice);
+
+  // ----------------------------------------------------------
+  // DECLARATION
+  // ----------------------------------------------------------
+
+  const declarationLabel = document.createElement('label');
+
+  declarationLabel.className = 'check';
+
+  const declarationInput = document.createElement('input');
+
+  declarationInput.type = 'checkbox';
+
+  declarationInput.id = 'declaration';
+
+  declarationLabel.append(
+    declarationInput,
+    document.createTextNode(
+      ' I confirm that the information and documents I have provided are accurate, that my professional references may be contacted for verification, and that I understand ToothScout must approve my application before I can undertake placements.'
+    )
+  );
+
+  p.append(declarationLabel);
+
+  // ----------------------------------------------------------
+  // OUTSTANDING INFORMATION
+  // ----------------------------------------------------------
+
+  const missingSections = reviewSections.filter(
+    ([id]) => !completed.includes(id)
+  );
+
+  if (missingSections.length > 0) {
+
+    const warning = document.createElement('p');
+
+    warning.className = 'hint';
+
+    warning.textContent =
+      'You still have outstanding onboarding requirements. Please return to the relevant sections and complete them before submitting.';
+
+    p.append(warning);
+  }
+
+}
