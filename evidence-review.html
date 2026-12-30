@@ -1,1 +1,76 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ToothScout | Evidence Review</title><link rel="stylesheet" href="nurse-portal.css"></head><body><header class="np-top"><a href="admin.html">Tooth<span>Scout</span></a><a href="admin.html">Back to Control Centre</a></header><main class="np-shell"><h1>Professional evidence review</h1><p id="message">Checking administrator access…</p><section><h2>Pending documents</h2><div id="records"></div></section></main><script type="module" src="evidence-review.js"></script></body></html>
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ToothScout | Evidence</title>
+  <link rel="stylesheet" href="nurse-portal.css">
+  <style>
+    .ts-evidence-hint{color:#496d78;font-size:.9rem;line-height:1.5;margin:.4rem 0 1rem}
+    .ts-evidence-hidden{display:none!important}
+    .ts-evidence-notice{background:#e5f7f1;color:#075c56;border:1px solid #b5e5d6;border-radius:12px;padding:14px 16px;line-height:1.55;margin:12px 0 18px}
+    .ts-evidence-check{display:flex;align-items:flex-start;gap:10px;margin:16px 0;line-height:1.5}
+    .ts-evidence-check input{width:auto;min-width:18px;min-height:18px;margin-top:3px}
+    #message[data-state="error"]{color:#a52c2c}
+    #message[data-state="success"]{color:#087568}
+    #upload button:disabled{opacity:.55;cursor:wait}
+  </style>
+</head>
+<body>
+<header class="np-top"><a href="nurse-portal.html">Tooth<span>Scout</span></a><a href="wizard.html?step=4">Back to document checklist</a></header>
+<main class="np-shell">
+  <h1>My professional evidence</h1>
+  <p>Upload your professional and compliance documents securely for ToothScout review.</p>
+  <p id="message" role="status" aria-live="polite">Checking access…</p>
+  <section>
+    <div id="document-guidance" class="ts-evidence-notice" role="note" aria-live="polite"></div>
+    <form id="upload">
+      <label id="kind-picker">Document type
+        <select name="kind" id="kind" required>
+          <option value="" selected disabled>Select document type</option>
+          <option value="gdc">GDC registration evidence</option>
+          <option value="identity">Proof of identity</option>
+          <option value="proof_of_address">Proof of address</option>
+          <option value="rtw">Right to work</option>
+          <option value="dbs">Enhanced DBS</option>
+          <option value="indemnity">Professional indemnity</option>
+          <option value="hepb">Hepatitis B / occupational health</option>
+          <option value="bls">Basic or immediate life support</option>
+          <option value="safeguarding">Safeguarding training</option>
+          <option value="qualification">Dental nursing qualification</option>
+          <option value="cv">CV (recommended)</option>
+        </select>
+      </label>
+      <div id="selected-kind" class="ts-evidence-notice ts-evidence-hidden" aria-live="polite"></div>
+      <div id="expiry-controls">
+        <label id="expiry-choice-label">Does this document have an expiry date?
+          <select id="expiry-choice" name="expiry_choice">
+            <option value="">Please select</option>
+            <option value="yes">Yes, it has an expiry date</option>
+            <option value="no">No expiry date</option>
+          </select>
+        </label>
+        <label id="expiry-date-label">Expiry date
+          <input id="expires-on" type="date" name="expires_on">
+        </label>
+        <p id="expiry-help" class="ts-evidence-hint"></p>
+      </div>
+      <label>Document (PDF/JPEG/PNG, max 5MB)
+        <input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required>
+      </label>
+      <label class="ts-evidence-check">
+        <input type="checkbox" name="accuracy_confirmed" id="accuracy-confirmed" required>
+        <span>I confirm that the information and evidence I am submitting are accurate and current, and I will notify ToothScout promptly of changes affecting them, including any relevant change to the evidence provided.</span>
+      </label>
+      <button id="upload-button" type="submit">Submit for review</button>
+    </form>
+      <nav style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;align-items:center">
+        <a id="evidence-back" href="wizard.html?step=4" style="color:#087568;font-weight:700">← Back to document checklist</a>
+        <button id="next-evidence" type="button" hidden style="margin-left:auto;background:#00b3a7;color:#062c3c;border:0;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer">Continue to next document →</button>
+      </nav>
+  </section>
+  <section><h2>My submissions</h2><div id="records"></div></section>
+</main>
+<script type="module" src="evidence.js"></script>
+</body>
+</html>
