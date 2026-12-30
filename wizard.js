@@ -24,7 +24,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
-  const state = { step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
+  const state = { step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const el = (tag, className, text) => { const x = document.createElement(tag); if(className) x.className = className; if(text !== undefined) x.textContent = text; return x; };
   const text = value => String(value ?? '').trim();
@@ -709,7 +709,8 @@ if (step === 4) {
     paymentDescription
   );
 
-  p.append(paymentStatus);
+        p.append(paymentStatus);
+      if (bankReady && !state.bankDetails) paragraph(p, 'Bank status is saved, but details could not be retrieved. Please check the secure bank read response before replacing any details.');
 
   // ----------------------------------------------------------
   // BANK DETAILS
@@ -767,7 +768,25 @@ if (step === 4) {
 
     input.autocomplete = item.autocomplete;
 
-    input.required = !bankReady;
+          input.required = !bankReady;
+      const saved = state.bankDetails;
+      const fieldMap = { bank_holder: 'account_holder', bank_name: 'bank_name', bank_sort: 'sort_code', bank_account: 'account_number' };
+      if (saved) input.value = String(saved[fieldMap[item.key]] ?? '');
+      if (item.key === 'bank_sort' || item.key === 'bank_account') {
+        input.type = 'password';
+        input.autocomplete = 'off';
+        const reveal = document.createElement('button');
+        reveal.type = 'button'; reveal.className = 'btn';
+        reveal.textContent = 'Show ' + (item.key === 'bank_sort' ? 'sort code' : 'account number');
+        reveal.setAttribute('aria-pressed', 'false');
+        reveal.addEventListener('click', () => {
+          const show = input.type === 'password';
+          input.type = show ? 'text' : 'password';
+          reveal.textContent = (show ? 'Hide ' : 'Show ') + (item.key === 'bank_sort' ? 'sort code' : 'account number');
+          reveal.setAttribute('aria-pressed', String(show));
+        });
+        wrapper.append(input, reveal);
+      } else wrapper.append(input);
 
     if (item.key === 'bank_sort') {
 
@@ -789,8 +808,6 @@ if (step === 4) {
 
     }
 
-    wrapper.append(input);
-
     paymentFields.append(wrapper);
   }
 
@@ -806,9 +823,9 @@ if (step === 4) {
 
   savePaymentButton.className = 'btn primary';
 
-  savePaymentButton.textContent = bankReady
-    ? 'Update payment details'
-    : 'Save payment details securely';
+        savePaymentButton.textContent = bankReady
+      ? 'Save changes to payment details'
+      : 'Save payment details securely';
 
   savePaymentButton.addEventListener(
     'click',
@@ -869,7 +886,7 @@ if (step === 5) {
       ['Travel distance', d.travel_distance || d.distance],
       ['Transport', d.transport || d.travel_methods]]],
     ['documents', 'Documents and professional references', []],
-    ['payment', 'Payment details', [['Bank details', state.bankReady ? 'Saved securely. To check or correct the full details, select Edit Payment details and re-enter them.' : 'Not saved']]]
+          ['payment', 'Payment details', []]
   ];
   // Include every saved non-sensitive field, including reference fields and newer questions.
   const shown = new Set(reviewRows.flatMap(row => row[2].map(pair => pair[0])));
@@ -890,7 +907,8 @@ if (step === 5) {
       line.append(strong,document.createTextNode(Array.isArray(value)?value.join(', '):String(value??'Not provided')));
       summary.append(line);
     }
-    if(id==='documents') {
+          if(id==='payment') bankSummary(summary);
+      if(id==='documents') {
       for(const [kind,kindLabel] of KINDS.filter(([kind]) => kind !== 'qualification')) {
         const uploads=state.evidence.filter(item=>item.kind===kind).sort((a,b)=>String(b.uploaded_at||'').localeCompare(String(a.uploaded_at||'')));
         const latest=uploads[0];
@@ -974,7 +992,18 @@ if (step === 5) {
 
 }
   }
-  function updateSubmitAvailability() {
+      // Query parameter is the visible one-based wizard stage (1 through 6).
+    function syncStepUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.set('step', String(state.step + 1));
+      window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    }
+    function initialStep() {
+      const value = new URLSearchParams(window.location.search).get('step');
+      const step = Number(value);
+      return value !== null && Number.isInteger(step) && step >= 1 && step <= 6 ? step - 1 : 0;
+    }
+    function updateSubmitAvailability() {
     const button = $('#next');
     if (!button || state.step !== 5) return;
     const ready = Object.values(sectionChecks()).every(Boolean);
@@ -1003,8 +1032,10 @@ if (step === 5) {
     updateSubmitAvailability();
   }
   async function navigate(next, sidebar=false) {
-    if(state.busy) return;
-    clearTimeout(state.saveTimer);
+          if(state.busy || state.navigating) return;
+      state.navigating = true;
+      try {
+      clearTimeout(state.saveTimer);
     if(state.dirty || state.savePromise) { try { await saveDraft(); if(state.dirty) throw new Error('Unsaved changes remain'); } catch(e) { err('Unable to save before continuing',e); return; } }
     // Backwards navigation is always allowed. Forward navigation requires the current section.
     if (next > state.step && !sidebar) {
@@ -1036,24 +1067,48 @@ if (step === 5) {
       }
     }
     if(sidebar && next===5 && !Object.values(sectionChecks()).every(Boolean)) { toast('Complete all onboarding sections before returning to final review.'); return; }
-    state.step=Math.max(0,Math.min(5,next)); render(); window.scrollTo({top:0,behavior:'smooth'});
-  }
-  async function saveBank() {
-    if(state.busy) return;
-    const values={}; document.querySelectorAll('#panel [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
-    if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) { toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return; }
-    state.busy=true;
-    try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(state.bankReady) await refreshBankDetails(); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
-    catch(e) { err('Bank details not confirmed as saved',e); }
-    finally { state.busy=false; render(); }
-  }
-  async function refreshBankDetails() {
-    // Bank values stay in memory only, never in the autosaved onboarding draft.
-    const result = await rpc('bankRead');
-    const row = Array.isArray(result) ? result[0] : result;
-    state.bankDetails = row && row.account_holder ? row : null;
-    state.bankReady = !!state.bankDetails;
-  }
+          state.step=Math.max(0,Math.min(5,next)); syncStepUrl(); render(); window.scrollTo({top:0,behavior:'smooth'});
+      } finally { state.navigating = false; }
+    }
+    async function saveBank() {
+      if(state.busy) return;
+      const values={};
+      document.querySelectorAll('#panel [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
+      if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) {
+        toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return;
+      }
+      state.busy=true;
+      let savedSuccessfully = false;
+      try {
+        await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)});
+        await refreshBankDetails();
+        if(!state.bankReady) throw new Error('Bank save returned, but the saved bank record could not be retrieved.');
+        toast('Payment details saved securely');
+        savedSuccessfully = true;
+        // Do not advance automatically: the nurse may wish to verify the saved values.
+      } catch(e) { err('Bank details not confirmed as saved',e); }
+      finally { state.busy=false; if (savedSuccessfully) render(); }
+    }
+    async function refreshBankDetails() {
+      // Values are held in memory only. Never write to localStorage or onboarding draft.
+      const result = await rpc('bankRead');
+      const row = Array.isArray(result) ? result[0] : result;
+      // Supabase table-valued RPCs commonly return arrays; an empty array means no record.
+      if (row && typeof row === 'object' &&
+          filled(row.account_holder) && filled(row.bank_name) &&
+          digits(row.sort_code).length === 6 && digits(row.account_number).length === 8) {
+        state.bankDetails = {
+          account_holder: String(row.account_holder), bank_name: String(row.bank_name),
+          sort_code: digits(row.sort_code), account_number: digits(row.account_number)
+        };
+        state.bankReady = true;
+      } else {
+        state.bankDetails = null;
+        state.bankReady = false;
+        // No sensitive response values in the diagnostic message.
+        console.warn('[ToothScout] Bank read returned no complete bank record. Check RPC response shape and permissions.');
+      }
+    }
   function bankSummary(container) {
     if (!state.bankDetails) {
       container.append(el('p','hint','Bank information is unavailable. Check the secure bank retrieval function before submitting.'));
@@ -1117,13 +1172,13 @@ if (step === 5) {
       state.status=readStatus(result);
       if(['submitted','under_review','under review','pending_review','rejected'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=await loadSavedAnswers();
-      if (new URLSearchParams(location.search).get('step') === '4') state.step=3;
+              state.step = initialStep();
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
       if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
       try {await refreshEvidence();} catch(e) {err('Evidence could not be loaded',e);}
       try {await refreshBankDetails();} catch(e) {state.bankReady=false; err('Bank details could not be retrieved',e);}
-      render();
-    } catch(e) {err('Unable to initialize onboarding',e);}
+              syncStepUrl(); render();
+      } catch(e) {err('Unable to initialize onboarding',e);}
   }
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
   else init();
