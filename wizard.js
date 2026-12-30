@@ -1,3 +1,176 @@
+/* ToothScout nurse onboarding - reconstructed complete wizard.js
+ * IMPORTANT: RPC argument names and database return shapes must be verified
+ * against the live Supabase definitions before production use.
+ * Keeps bank details OUT of general onboarding draft and browser storage.
+ */
+(() => {
+  'use strict';
+  const CONFIG = Object.assign({
+    loginPage: 'account.html', approvedPage: 'nurse-portal.html',
+    evidencePage: 'evidence.html',
+    // Override these mappings ONLY after checking pg_get_function_arguments().
+    rpc: {
+      load: { name: 'ts_onboarding_get_or_create', args: () => ({}) },
+      save: { name: 'ts_wizard_save', args: data => ({ p_answers: data }) },
+      bankStatus: { name: 'ts_bank_status', args: () => ({}) },
+      bankSave: { name: 'ts_bank_save', args: data => ({ p_account_holder: data.holder, p_bank_name: data.name, p_sort_code: data.sort, p_account_number: data.account }) },
+      submit: { name: 'ts_onboarding_submit', args: () => ({}) }
+    }
+  }, window.TS_WIZARD_CONFIG || {});
+  const TITLES = ['About You', 'Professional Profile', 'Availability and Travel', 'Documents and Professional References', 'Payment Details', 'Review and Submit'];
+  const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
+  const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
+  const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
+  const state = { step: 0, draft: {}, evidence: [], bankReady: false, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const el = (tag, className, text) => { const x = document.createElement(tag); if(className) x.className = className; if(text !== undefined) x.textContent = text; return x; };
+  const text = value => String(value ?? '').trim();
+  const filled = value => text(value).length > 0;
+  const arr = value => Array.isArray(value) ? value : [];
+  const has = (key, value) => arr(state.draft[key]).includes(value);
+  const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text(value));
+  const digits = value => text(value).replace(/\D/g, '');
+  const toast = message => { const node = $('#ts-wizard-message'); if(node) { node.textContent = message; node.setAttribute('role','status'); } else console.info('[ToothScout]', message); };
+  const err = (context, error) => { console.error('[ToothScout] ' + context, error); state.lastError = context + ': ' + (error?.message || String(error)); toast(state.lastError); };
+  function sanitize(input) {
+    const clean = {};
+    for(const [key,value] of Object.entries(input || {})) {
+      if(BANK_KEYS.has(key) || key.startsWith('bank_') || key === 'declaration') continue;
+      clean[key] = value;
+    }
+    return clean;
+  }
+  function client() {
+    // Reuse the existing authenticated Supabase client; do not create a second auth session.
+    return window.tsSupabase || window.supabaseClient || window.sb || window.supabase?.auth && window.supabase?.rpc && window.supabase || null;
+  }
+  async function rpc(key, payload) {
+    const entry = CONFIG.rpc[key];
+    if(!entry?.name || typeof entry.args !== 'function') throw new Error('Missing RPC configuration: ' + key);
+    const result = await state.client.rpc(entry.name, entry.args(payload));
+    if(result.error) throw result.error;
+    return result.data;
+  }
+  function parseDraft(data) {
+    const record = Array.isArray(data) ? data[0] : data;
+    const possible = record?.answers ?? record?.draft ?? record?.wizard_data ?? record?.data ?? record?.onboarding_data ?? {};
+    return sanitize(typeof possible === 'string' ? JSON.parse(possible) : possible);
+  }
+  function completedReference(index) {
+    const prefix = 'ref' + index + '_';
+    const required = ['practice','location','nurse_role','name','role','email','from'];
+    return required.every(key => filled(state.draft[prefix + key])) && validEmail(state.draft[prefix+'email']) && /^\d{4}-\d{2}$/.test(text(state.draft[prefix+'from'])) && (!filled(state.draft[prefix+'until']) || text(state.draft[prefix+'until']) >= text(state.draft[prefix+'from']));
+  }
+  function otherValid(key) { return !has(key,'Other') || filled(state.draft[key+'_other']); }
+  function evidenceComplete() {
+    // A separate identity and address record must exist. A single storage object
+    // cannot be reused to satisfy both categories.
+    const accepted = state.evidence.filter(item => !['rejected','deleted','removed'].includes(String(item.status || '').toLowerCase()));
+    const identity = accepted.find(item => item.kind === 'identity');
+    const address = accepted.find(item => item.kind === 'proof_of_address');
+    if (!identity || !address) return false;
+    const identityPath = identity.storage_path || identity.file_path || identity.path;
+    const addressPath = address.storage_path || address.file_path || address.path;
+    if (identityPath && addressPath && identityPath === addressPath) return false;
+    return KINDS.filter(([key]) => key !== 'cv').every(([key]) => accepted.some(item => item.kind === key));
+  }
+  function sectionChecks() {
+    const d = state.draft;
+    return {
+      personal: ['first_name','last_name','email','phone','postcode'].every(key => filled(d[key])) && validEmail(d.email),
+      professional: filled(d.gdc) && Number.isFinite(Number(d.experience)) && Number(d.experience) >= 0 && filled(d.experience) && arr(d.software).length > 0 && arr(d.specialisms).length > 0 && otherValid('software') && otherValid('specialisms') && ['Yes','No'].includes(d.reception_willing),
+      availability: arr(d.days).length > 0 && DISTANCES.includes(String(d.radius)) && arr(d.transport).length > 0 && otherValid('transport'),
+      documents: evidenceComplete() && completedReference(1) && completedReference(2),
+      payment: state.bankReady
+    };
+  }
+  function validSections() { const checks = sectionChecks(); return Object.keys(checks).filter(key => checks[key]); }
+  function percentage() { const c = sectionChecks(); return Math.round(Object.values(c).filter(Boolean).length / 5 * 100); }
+  function changed() {
+    if(state.submitted) return;
+    state.dirty = true;
+    updateProgress();
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => { saveDraft().catch(e => err('Autosave failed',e)); }, 850);
+  }
+  async function saveDraft() {
+    if(state.submitted) return;
+    if(state.savePromise) { await state.savePromise; if(state.dirty) return saveDraft(); return; }
+    if(!state.dirty) return;
+    const snapshot = JSON.stringify(sanitize(state.draft));
+    state.saving = true;
+    state.savePromise = (async () => {
+      try {
+        await rpc('save', JSON.parse(snapshot));
+        state.dirty = JSON.stringify(sanitize(state.draft)) !== snapshot;
+        toast(state.dirty ? 'Changes pending save' : 'Progress saved');
+      } catch(e) { state.dirty = true; throw e; }
+    })();
+    try { await state.savePromise; }
+    finally {
+      state.savePromise = null; state.saving = false;
+      if(state.dirty && !state.submitted) {
+        clearTimeout(state.saveTimer);
+        state.saveTimer = setTimeout(() => saveDraft().catch(e => err('Autosave failed',e)), 1800);
+      }
+    }
+  }
+  function field(label,key,type='text',required=false) {
+    const wrap = el('label','field'); wrap.append(el('span','',label + (required ? ' *' : '')));
+    const input = el('input'); input.type=type; input.name=key; input.required=required; input.value = state.draft[key] ?? '';
+    if(type === 'number') { input.min='0'; input.step='1'; }
+    input.addEventListener('input',() => { state.draft[key] = input.value; changed(); });
+    wrap.append(input); return wrap;
+  }
+  function chipGroup(label,key,options) {
+    const wrap=el('div','field wide'); wrap.append(el('strong','',label)); const chips=el('div','chips');
+    for(const option of options) {
+      const button=el('button','chip'+(has(key,option)?' selected':''),option); button.type='button'; button.setAttribute('aria-pressed',String(has(key,option)));
+      button.addEventListener('click',() => { const values=new Set(arr(state.draft[key])); values.has(option)?values.delete(option):values.add(option); state.draft[key]=[...values]; if(option==='Other' && !values.has('Other')) delete state.draft[key+'_other']; changed(); render(); });
+      chips.append(button);
+    }
+    wrap.append(chips);
+    if(options.includes('Other') && has(key,'Other')) wrap.append(field('Please specify other '+label.toLowerCase(),key+'_other','text',true));
+    return wrap;
+  }
+  function singleChoice(label,key,options) {
+    const wrap=el('div','field wide'); wrap.append(el('strong','',label+' *')); const chips=el('div','chips');
+    for(const option of options) { const button=el('button','chip'+(state.draft[key]===option?' selected':''),option); button.type='button'; button.setAttribute('aria-pressed',String(state.draft[key]===option)); button.addEventListener('click',() => {state.draft[key]=option; changed(); render();}); chips.append(button); }
+    wrap.append(chips); return wrap;
+  }
+  function paragraph(parent,value) { parent.append(el('p','',value)); }
+  function updateProgress() {
+    const percent=percentage();
+    const ring=$('#progressRing') || $('#progress-ring') || $('.progress-ring');
+    const label=$('#progressPercent') || $('#progress-percent') || $('.progress-percent');
+    if(label) label.textContent=percent+'%';
+    if(ring) { ring.style.setProperty('--progress',percent+'%'); ring.setAttribute('aria-valuenow',String(percent)); }
+    const status=$('#ts-section-progress'); if(status) status.textContent=validSections().length+' of 5 sections complete';
+  }
+  function referenceFields(index) {
+    const box=el('fieldset','reference-card'); box.append(el('legend','','Reference '+index)); const grid=el('div','fields');
+    for(const [label,key,type,required] of [['Practice name','practice','text',true],['Practice location','location','text',true],["Your role at this practice",'nurse_role','text',true],['Referee name','name','text',true],['Referee professional role','role','text',true],['Professional email address','email','email',true],['Telephone (optional)','phone','tel',false],['Worked from','from','month',true],['Worked until (leave blank if currently employed)','until','month',false]]) grid.append(field(label,'ref'+index+'_'+key,type,required));
+    box.append(grid); return box;
+  }
+  function renderStep(p, f) {
+    const step = state.step;
+    const draft = state.draft;
+    const evidence = state.evidence;
+    const bankReady = state.bankReady;
+  // ============================================================
+  // STEP 1 - ABOUT YOU (RECONSTRUCTED)
+  // ============================================================
+  if (step === 0) {
+    paragraph(p, 'Tell us about yourself so ToothScout can identify and contact you.');
+    f.append(
+      field('First name', 'first_name', 'text', true),
+      field('Last name', 'last_name', 'text', true),
+      field('Email address', 'email', 'email', true),
+      field('Telephone', 'phone', 'tel', true),
+      field('Postcode', 'postcode', 'text', true)
+    );
+  }
+
 // ============================================================
 // STEP 2 - PROFESSIONAL PROFILE
 // ============================================================
@@ -728,3 +901,78 @@ if (step === 5) {
   }
 
 }
+  }
+  function ensureUI() {
+    let root=$('#ts-wizard-app'); if(!root) { root=el('section','ts-wizard-app'); root.id='ts-wizard-app'; const target=$('main') || document.body; target.append(root); }
+    if(!$('#ts-wizard-message')) { const msg=el('p','hint'); msg.id='ts-wizard-message'; msg.setAttribute('role','status'); root.append(msg); }
+    return root;
+  }
+  function render() {
+    const root=ensureUI(); let body=$('#ts-wizard-content'); if(!body) { body=el('div'); body.id='ts-wizard-content'; root.append(body); } body.replaceChildren();
+    if(state.submitted) { body.append(el('h2','','Application submitted / Under review'),el('p','','Your application has been received. ToothScout will review it and contact you if further information is required.')); updateProgress(); return; }
+    const heading=el('h2','',TITLES[state.step]); const p=el('div','wizard-panel'); const f=el('div','fields'); body.append(heading,p,f); renderStep(p,f);
+    const nav=el('div','wizard-actions'); if(state.step>0) { const back=el('button','btn','Back'); back.type='button'; back.addEventListener('click',()=>navigate(state.step-1)); nav.append(back); }
+    const next=el('button','btn primary',state.step===5?'Submit application':'Save and Continue'); next.type='button'; next.disabled=state.busy; next.addEventListener('click',state.step===5?submit:()=>navigate(state.step+1)); nav.append(next); body.append(nav);
+    const status=el('div','hint'); status.id='ts-section-progress'; body.append(status); updateProgress();
+  }
+  async function navigate(next) {
+    if(state.busy) return;
+    clearTimeout(state.saveTimer);
+    if(state.dirty || state.savePromise) { try { await saveDraft(); if(state.dirty) throw new Error('Unsaved changes remain'); } catch(e) { err('Unable to save before continuing',e); return; } }
+    state.step=Math.max(0,Math.min(5,next)); render(); window.scrollTo({top:0,behavior:'smooth'});
+  }
+  async function saveBank() {
+    if(state.busy) return;
+    const values={}; document.querySelectorAll('#ts-wizard-content [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
+    if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) { toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return; }
+    state.busy=true;
+    try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
+    catch(e) { err('Bank details not confirmed as saved',e); }
+    finally { state.busy=false; }
+  }
+  function readBankStatus(data) { const row=Array.isArray(data)?data[0]:data; return row===true || row?.saved===true || row?.has_bank_details===true || row?.ready===true || row?.bank_ready===true; }
+  function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
+  async function refreshEvidence() {
+    // Read-only query. Must match the existing evidence table's user linkage and RLS.
+    const result=await state.client.from('ts_nurse_evidence').select('*').eq('user_id',state.user.id);
+    if(result.error) throw result.error;
+    state.evidence=arr(result.data);
+  }
+  async function submit() {
+    if(state.busy||state.submitted) return;
+    if(!$('#declaration')?.checked) {toast('Please accept the accuracy and reference-contact declaration.');return;}
+    state.busy=true;
+    try {
+      if(state.dirty || state.savePromise) await saveDraft();
+      if(state.dirty) throw new Error('Unsaved answers remain. Submission stopped.');
+      await refreshEvidence();
+      const bank=await rpc('bankStatus'); state.bankReady=readBankStatus(bank);
+      if(!Object.values(sectionChecks()).every(Boolean)) { toast('Your application is incomplete. Please complete all five sections.'); return; }
+      // A server-side transaction must validate references, evidence, and status.
+      // The client cannot make an unverified submission function safe.
+      const response=await rpc('submit');
+      const resultStatus=readStatus(response);
+      if(!['submitted','under_review','under review','pending_review'].includes(resultStatus)) throw new Error('Submission RPC did not return a confirmed submitted status. Check the application in Supabase before retrying.');
+      state.submitted=true; state.status=resultStatus; render(); toast('Application submitted successfully');
+    } catch(e) {err('Submission not confirmed',e);} finally {state.busy=false;}
+  }
+  async function init() {
+    ensureUI(); state.client=client();
+    if(!state.client?.auth?.getUser || !state.client?.rpc) { toast('Existing Supabase client not found. Check the script initialization in wizard.html.'); return; }
+    try {
+      const {data,error}=await state.client.auth.getUser(); if(error) throw error;
+      if(!data?.user) {location.href=CONFIG.loginPage;return;} state.user=data.user;
+      const result=await rpc('load'); state.status=readStatus(result);
+      if(['approved','active'].includes(state.status)) {location.href=CONFIG.approvedPage;return;}
+      if(['submitted','under_review','under review','pending_review','rejected','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
+      state.draft=parseDraft(result);
+      // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
+      if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
+      try {await refreshEvidence();} catch(e) {err('Evidence could not be loaded',e);}
+      try {state.bankReady=readBankStatus(await rpc('bankStatus'));} catch(e) {err('Bank status could not be verified',e);}
+      render();
+    } catch(e) {err('Unable to initialize onboarding',e);}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded',init,{once:true});
+  else init();
+})();
