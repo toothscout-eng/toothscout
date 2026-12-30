@@ -696,7 +696,7 @@ if (step === 4) {
   const paymentDescription = document.createElement('p');
 
   paymentDescription.textContent = bankReady
-    ? 'Your bank details are securely recorded. For security, the fields below are blank; only complete them if you need to replace your saved details.'
+    ? 'Your payment details are saved securely. You do not need to enter them again. To replace them, complete the fields below and select Update payment details.'
     : 'Please complete your bank details before submitting your application.';
 
   paymentStatus.append(
@@ -847,31 +847,53 @@ if (step === 5) {
     ['payment', 'Payment details']
   ];
 
-  for (const [id, label] of reviewSections) {
-
-    const summary = document.createElement('div');
-
-    summary.className = 'summary';
-
-    const title = document.createElement('strong');
-
-    title.textContent = label;
-
-    const status = document.createElement('small');
-
-    const isComplete = completed.includes(id);
-
-    status.textContent = isComplete
-      ? 'Complete ✓'
-      : 'Information outstanding';
-
-    status.style.color = isComplete
-      ? '#008f83'
-      : '#b45309';
-
-    summary.append(title, status);
-
-    p.append(summary);
+  // Full applicant review, with editable sections. Bank details remain outside draft.
+  const d = state.draft;
+  const reviewRows = [
+    ['personal', 'About you', [
+      ['First name', d.first_name], ['Last name', d.last_name], ['Email', d.email],
+      ['Telephone', d.phone], ['Address line 1', d.address_line1],
+      ['Address line 2', d.address_line2], ['Town or city', d.address_town],
+      ['County', d.address_county], ['Postcode', d.postcode]]],
+    ['professional', 'Professional profile', [
+      ['GDC number', d.gdc], ['Years of experience', d.experience],
+      ['Software', d.software], ['Specialisms', d.specialisms],
+      ['Reception work', d.reception_willing]]],
+    ['availability', 'Availability and travel', [
+      ['Working days', d.working_days || d.days],
+      ['Travel distance', d.travel_distance || d.distance],
+      ['Transport', d.transport || d.travel_methods]]],
+    ['documents', 'Documents and professional references', []],
+    ['payment', 'Payment details', [['Bank details', state.bankReady ? 'Saved securely' : 'Not saved']]]
+  ];
+  // Include every saved non-sensitive field, including reference fields and newer questions.
+  const shown = new Set(reviewRows.flatMap(row => row[2].map(pair => pair[0])));
+  const coveredKeys = new Set(['first_name','last_name','email','phone','address_line1','address_line2','address_town','address_county','postcode','gdc','experience','software','specialisms','reception_willing','working_days','days','travel_distance','distance','transport','travel_methods']);
+  for (const [key, value] of Object.entries(d)) {
+    if (coveredKeys.has(key) || BANK_KEYS.has(key) || key.startsWith('bank_') || key === 'declaration') continue;
+    const section = key.startsWith('ref1_') || key.startsWith('ref2_') ? 3 : 1;
+    reviewRows[section][2].push([key.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),value]);
+  }
+  for (let index=0; index<reviewRows.length; index++) {
+    const [id,label,rows] = reviewRows[index];
+    const summary=document.createElement('section'); summary.className='summary';
+    const heading=document.createElement('h3'); heading.textContent=label; summary.append(heading);
+    const status=document.createElement('p'); status.textContent=completed.includes(id)?'Complete':'Information outstanding'; summary.append(status);
+    for (const [name,value] of rows) {
+      const line=document.createElement('p');
+      const strong=document.createElement('strong'); strong.textContent=name+': ';
+      line.append(strong,document.createTextNode(Array.isArray(value)?value.join(', '):String(value??'Not provided')));
+      summary.append(line);
+    }
+    if(id==='documents') {
+      for(const [kind,kindLabel] of KINDS) {
+        const uploads=state.evidence.filter(item=>item.kind===kind).sort((a,b)=>String(b.uploaded_at||'').localeCompare(String(a.uploaded_at||'')));
+        const latest=uploads[0];
+        const line=document.createElement('p'); line.textContent=kindLabel+': '+(latest ? (latest.original_name||'Uploaded')+' ('+(latest.status||'pending')+')' : 'Not uploaded'); summary.append(line);
+      }
+    }
+    const edit=document.createElement('button'); edit.type='button'; edit.textContent='Edit '+label;
+    edit.addEventListener('click',()=>navigate(index)); summary.append(edit); p.append(summary);
   }
 
   // ----------------------------------------------------------
