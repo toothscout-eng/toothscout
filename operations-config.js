@@ -2,7 +2,7 @@
 // The anon/publishable key is intended for browsers. NEVER paste a service_role or secret key here.
 window.TS_OPS_CONFIG = {
   supabaseUrl: 'https://wmgqutgmejcqxlhwqxee.supabase.co',
-  publishableKey: 'REPLACE_WITH_EXISTING_PUBLIC_ANON_KEY',
+  publishableKey: 'sb_publishable_ATusEJbCG7jshcx5gZOkwQ_nwncxktZ',
   profilesTable: 'ts_profiles',
   jobsTable: 'ts_jobs',
   // Adjust to actual column names after inspecting your existing schema.
