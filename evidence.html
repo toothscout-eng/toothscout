@@ -23,12 +23,9 @@
   <p>Upload your professional and compliance documents securely for ToothScout review.</p>
   <p id="message" role="status" aria-live="polite">Checking access…</p>
   <section>
-    <div class="ts-evidence-notice" role="note">
-      <strong>Keep your details and evidence up to date.</strong><br>
-      You are responsible for ensuring the personal details and documents you provide to ToothScout remain accurate and current. If you move home, notify ToothScout promptly so your residential address can be updated, and provide new proof of address. Proof of address has no expiry date, but ToothScout may ask for a recent document or updated evidence during review.
-    </div>
+    <div id="document-guidance" class="ts-evidence-notice" role="note" aria-live="polite"></div>
     <form id="upload">
-      <label>Document type
+      <label id="kind-picker">Document type
         <select name="kind" id="kind" required>
           <option value="gdc">GDC registration evidence</option>
           <option value="identity">Proof of identity</option>
@@ -43,6 +40,7 @@
           <option value="cv">CV (recommended)</option>
         </select>
       </label>
+      <div id="selected-kind" class="ts-evidence-notice ts-evidence-hidden" aria-live="polite"></div>
       <div id="expiry-controls">
         <label id="expiry-choice-label">Does this document have an expiry date?
           <select id="expiry-choice" name="expiry_choice">
@@ -61,7 +59,7 @@
       </label>
       <label class="ts-evidence-check">
         <input type="checkbox" name="accuracy_confirmed" id="accuracy-confirmed" required>
-        <span>I confirm that the information and evidence I am submitting are accurate and current, and I will notify ToothScout promptly of changes affecting them, including any change of residential address.</span>
+        <span>I confirm that the information and evidence I am submitting are accurate and current, and I will notify ToothScout promptly of changes affecting them, including any relevant change to the evidence provided.</span>
       </label>
       <button id="upload-button" type="submit">Submit for review</button>
     </form>
