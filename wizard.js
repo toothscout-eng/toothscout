@@ -1027,12 +1027,74 @@ if (step === 5) {
     button.style.backgroundColor = button.disabled ? '#98A2B3' : '';
     button.style.color = '';
   }
+  // Status-only view for submitted nurses; reads actual Supabase state.
+  function renderApplicationTracker(panel) {
+    const style = el('style');
+    style.textContent = `
+      .ts-track-card{font-family:inherit;color:#083047;max-width:760px;margin:auto}
+      .ts-track-hero{background:linear-gradient(120deg,#e5faf6,#f6fbff);border:1px solid #b9e7e1;border-radius:22px;padding:25px;margin-bottom:22px}
+      .ts-track-mark{display:inline-flex;align-items:center;gap:9px;color:#007d79;font-weight:800;letter-spacing:.08em;font-size:12px}
+      .ts-track-tooth{font-size:28px;line-height:1}
+      .ts-track-card h2{font-size:clamp(23px,4vw,32px);line-height:1.2;margin:14px 0}
+      .ts-track-card p{line-height:1.65;color:#426675}
+      .ts-track-stages{list-style:none;margin:22px 0;padding:0;display:grid;gap:0}
+      .ts-track-stages li{display:flex;gap:15px;position:relative;padding:0 0 23px}
+      .ts-track-stages li:not(:last-child):before{content:'';position:absolute;left:17px;top:35px;bottom:0;width:3px;background:#d4e6e8}
+      .ts-track-stages li.done:not(:last-child):before{background:#00afa3}
+      .ts-track-dot{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;border:2px solid #b7cbd0;background:#fff;color:#597480;font-weight:800}
+      .ts-track-stages .done .ts-track-dot{background:#00a99c;border-color:#00a99c;color:#fff}
+      .ts-track-stages .current .ts-track-dot{border-color:#00a99c;box-shadow:0 0 0 5px #d9f8f3;animation:tsPulse 2.5s ease-in-out infinite}
+      .ts-track-stages strong{display:block;margin:5px 0;color:#073047}
+      .ts-track-stages small{color:#53727d;line-height:1.5}
+      .ts-track-info{background:#f4f9fb;border-radius:14px;padding:18px}
+      .ts-track-refresh{border:0;background:#00afa3;color:#062f3f;font-weight:800;padding:12px 18px;border-radius:10px;cursor:pointer;margin-top:15px}
+      .ts-track-refresh:focus-visible{outline:3px solid #e0a42e;outline-offset:3px}
+      @keyframes tsPulse{50%{box-shadow:0 0 0 9px #e6faf6}}
+      @media(prefers-reduced-motion:reduce){.ts-track-stages .current .ts-track-dot{animation:none}}
+    `;
+    panel.append(style);
+    const card = el('div','ts-track-card');
+    const hero = el('div','ts-track-hero');
+    hero.append(el('div','ts-track-mark','🦷 TOOTHSCOUT · APPLICATION TRACKER'));
+    const status = state.status;
+    const more = ['changes_required','more_information_required'].includes(status);
+    const reviewing = ['under_review','under review','pending_review','in_review'].includes(status);
+    const rejected = status === 'rejected';
+    const title = more ? 'We need a little more information' : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
+    hero.append(el('h2','',title));
+    hero.append(el('p','',more ? 'ToothScout needs some additional information. Please check your email or contact our team for the next steps.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
+    card.append(hero);
+    const stages=el('ol','ts-track-stages');
+    const stageData=[
+      ['Application received','Your application has been submitted.'],
+      ['Awaiting review','Your application is in our review queue.'],
+      ['Review in progress','Our team checks your documents and professional details.'],
+      [more?'More information requested':rejected?'Decision communicated':'Decision and approval','We will email you if further information is required or when a decision is made.']
+    ];
+    const current=more||rejected?3:reviewing?2:1;
+    stageData.forEach(([heading,description],i)=>{
+      const li=el('li',i<current?'done':i===current?'current':'');
+      const dot=el('span','ts-track-dot',i<current?'✓':String(i+1));
+      const detail=el('div');detail.append(el('strong','',heading),el('small','',description));li.append(dot,detail);stages.append(li);
+    });
+    card.append(stages);
+    const info=el('div','ts-track-info');
+    info.append(el('strong','','What happens next?'));
+    info.append(el('p','',more ? 'We will explain which information needs updating. Do not start a new application.' : 'We will email you once your application is approved, or contact you if we need more information. You cannot accept shifts until approved.'));
+    const refresh=el('button','ts-track-refresh','Check for updates');refresh.type='button';
+    refresh.addEventListener('click',async()=>{
+      refresh.disabled=true;refresh.textContent='Checking status…';
+      try {const result=await rpc('load');state.status=readStatus(result);if(state.status==='approved'){location.replace(CONFIG.approvedPage);return;}render();}
+      catch(e){err('Could not refresh application status',e);refresh.disabled=false;refresh.textContent='Try again';}
+    });
+    info.append(refresh);card.append(info);panel.append(card);
+  }
   function render() {
     const panel = $('#panel');
     if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
     panel.replaceChildren();
     if(state.submitted) {
-      panel.append(el('h2','','Application submitted / Under review'),el('p','','Your application has been received. ToothScout will review it and contact you if further information is required.'));
+      renderApplicationTracker(panel);
     } else {
       const p=el('div','wizard-panel'); const f=el('div','fields');
       panel.append(el('h2','',TITLES[state.step]),p,f);
@@ -1041,6 +1103,14 @@ if (step === 5) {
     const back=$('#back'), next=$('#next');
     if(back) { back.disabled=state.busy || state.step===0 || state.submitted; back.onclick=()=>navigate(state.step-1); }
     if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?'Submit application':'Save & continue →'; next.onclick=state.step===5?submit:()=>navigate(state.step+1); }
+    if(state.submitted) {
+      if(back) back.style.display='none';
+      if(next) next.style.display='none';
+      const side=$('.side'); if(side) side.style.display='none';
+      const counter=$('#counter');if(counter) counter.textContent='APPLICATION STATUS';
+      const fill=$('#fill');if(fill) fill.style.width='100%';
+      return;
+    }
     updateProgress();
     updateSubmitAvailability();
     if (state.step === 4) updatePaymentContinue();
@@ -1198,7 +1268,7 @@ if (step === 5) {
       if(profileResult.data.review === 'approved') {location.replace(CONFIG.approvedPage);return;}
       const result=await rpc('load');
       state.status=readStatus(result);
-      if(['submitted','under_review','under review','pending_review','rejected'].includes(state.status)) {state.submitted=true;render();return;}
+      if(['submitted','under_review','under review','pending_review','in_review','rejected','changes_required','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=await loadSavedAnswers();
               state.step = initialStep();
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
