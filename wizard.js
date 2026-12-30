@@ -539,7 +539,7 @@ if (step === 3) {
 
     const link = document.createElement('a');
 
-    link.href = 'evidence.html';
+    link.href = CONFIG.evidencePage + '?kind=' + encodeURIComponent(kind);
 
     link.textContent = 'Manage evidence ↗';
 
