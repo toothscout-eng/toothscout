@@ -184,24 +184,33 @@ async function refresh() {
     // The existing Supabase authentication session
     // remains available across pages.
 
-    if (profile.role === 'nurse') {
+// ========================================================
+// NURSE ROUTING - TOOTHSCOUT INTERACTIVE ONBOARDING
+// ========================================================
 
-      if (profile.review === 'approved') {
+if (profile.role === 'nurse') {
 
-        window.location.replace(
-          'nurse-portal.html'
-        );
+  // Approved nurses access their existing nurse portal.
 
-      } else {
+  if (profile.review === 'approved') {
 
-        window.location.replace(
-          'application.html'
-        );
+    window.location.replace(
+      'nurse-portal.html'
+    );
 
-      }
+  } else {
 
-      return;
-    }
+    // New, pending and unapproved nurses access
+    // the original interactive onboarding wizard.
+
+    window.location.replace(
+      'wizard.html'
+    );
+
+  }
+
+  return;
+}
 
     // ========================================================
     // DENTAL PRACTICE
