@@ -78,8 +78,8 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const identity = accepted.find(item => item.kind === 'identity');
     const address = accepted.find(item => item.kind === 'proof_of_address');
     if (!identity || !address) return false;
-    const identityPath = identity.storage_path || identity.file_path || identity.path;
-    const addressPath = address.storage_path || address.file_path || address.path;
+    const identityPath = identity.object_path;
+    const addressPath = address.object_path;
     if (identityPath && addressPath && identityPath === addressPath) return false;
     return KINDS.filter(([key]) => key !== 'cv').every(([key]) => accepted.some(item => item.kind === key));
   }
@@ -952,7 +952,7 @@ if (step === 5) {
   function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
   async function refreshEvidence() {
     // Read-only query. Must match the existing evidence table's user linkage and RLS.
-    const result=await state.client.from('ts_nurse_evidence').select('*').eq('user_id',state.user.id);
+    const result=await state.client.from('ts_nurse_evidence').select('*').eq('nurse_id',state.user.id);
     if(result.error) throw result.error;
     state.evidence=arr(result.data);
   }
