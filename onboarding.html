@@ -1,1 +1,174 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My onboarding | ToothScout</title><link rel="stylesheet" href="onboarding.css"></head><body><header class="top"><div class="brand">Tooth<span>Scout</span></div><a class="btn secondary" href="account.html">My account</a></header><main class="wrap"><section class="hero"><div class="eyebrow">My ToothScout / onboarding</div><h1>Welcome to ToothScout</h1><p class="muted">Complete your information, save it in each section, then submit your application for review. You can return at any time.</p><div id="status" class="badge">Loading...</div><p id="statusDetail"></p><div id="notice" class="notice hidden" role="status"></div></section><section class="card"><h2>Your onboarding sections</h2><p class="muted">These links take you to the existing secure forms. Section completion is not automatically certified by this page.</p><div id="sections" class="grid"></div></section><section class="card" id="submitCard"><h2>Submit for ToothScout review</h2><p>Only submit when you've completed the required information and uploaded your evidence. ToothScout will check it before approving placements.</p><label><input type="checkbox" id="confirm" style="width:auto"> I confirm I have completed my application to the best of my knowledge.</label><div class="actions"><button id="submit" class="btn">Submit application</button></div></section><section class="card"><h2>Application history</h2><ul class="list" id="history"><li>Loading...</li></ul></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase-config.js"></script><script src="onboarding.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  >
+
+  <title>My Onboarding | ToothScout</title>
+
+  <link rel="stylesheet" href="onboarding.css">
+</head>
+
+<body>
+
+  <header class="top">
+
+    <div class="brand">
+      Tooth<span>Scout</span>
+    </div>
+
+    <a class="btn secondary" href="account.html">
+      My account
+    </a>
+
+  </header>
+
+  <main class="wrap">
+
+    <!-- Welcome and onboarding status -->
+
+    <section class="hero">
+
+      <div class="eyebrow">
+        MY TOOTHSCOUT / ONBOARDING
+      </div>
+
+      <h1>Welcome to ToothScout</h1>
+
+      <p class="muted">
+        Complete your information, save your progress
+        in each section, and submit your application
+        for ToothScout review when ready.
+      </p>
+
+      <div id="status" class="badge">
+        Loading...
+      </div>
+
+      <p id="statusDetail"></p>
+
+      <div
+        id="notice"
+        class="notice hidden"
+        role="status"
+      ></div>
+
+    </section>
+
+
+    <!-- Onboarding sections -->
+
+    <section class="card">
+
+      <h2>Your onboarding sections</h2>
+
+      <p class="muted">
+        Complete the sections below.
+        You can return and continue your onboarding
+        whenever you need to.
+      </p>
+
+      <div
+        id="sections"
+        class="grid"
+      ></div>
+
+    </section>
+
+
+    <!-- Application submission -->
+
+    <section
+      class="card"
+      id="submitCard"
+    >
+
+      <h2>Submit for ToothScout review</h2>
+
+      <p>
+        Once you have completed your professional
+        information and uploaded the required evidence,
+        submit your application for review.
+      </p>
+
+      <p class="muted">
+        ToothScout will review your information
+        and notify you if anything needs correcting.
+        You can track your application status
+        whenever you sign in.
+      </p>
+
+      <label>
+
+        <input
+          type="checkbox"
+          id="confirm"
+          style="width:auto"
+        >
+
+        I confirm that I have completed my application
+        to the best of my knowledge.
+
+      </label>
+
+      <div class="actions">
+
+        <button
+          id="submit"
+          class="btn"
+          type="button"
+        >
+          Submit application
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- Application history -->
+
+    <section class="card">
+
+      <h2>Application history</h2>
+
+      <p class="muted">
+        Your application submissions,
+        review decisions and requests
+        for additional information
+        will appear here.
+      </p>
+
+      <ul
+        class="list"
+        id="history"
+      >
+
+        <li>Loading...</li>
+
+      </ul>
+
+    </section>
+
+  </main>
+
+
+  <!-- Supabase JavaScript library -->
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+
+  <!-- ToothScout onboarding application -->
+
+  <script
+    type="module"
+    src="onboarding.js"
+  ></script>
+
+</body>
+</html>
