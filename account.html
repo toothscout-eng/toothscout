@@ -1,1 +1,454 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My Account | ToothScout</title><link rel="icon" href="davison.svg" type="image/svg+xml"><link rel="stylesheet" href="styles.css"></head><body><header class="header"><div class="container nav"><a class="logo" href="index.html"><img src="logo-wordmark.svg" alt="ToothScout"></a><nav class="links"><a href="index.html">Home</a><a href="nurses.html">For Dental Nurses</a><a href="practices.html">For Practices</a><a class="active" href="account.html">My Account</a></nav><button class="menu" aria-label="Open navigation"><i></i><i></i></button></div></header><main id="main"><section class="page-hero"><div class="container"><h1>Your ToothScout <em>account.</em></h1><p class="lead">Register, manage shifts and keep ToothScout in the middle of every booking.</p></div></section><section class="section light-section"><div class="container"><div class="ts-panel"><div id="message" class="ts-status" role="status" aria-live="polite">Loading account…</div><div id="auth-area"><div class="ts-grid"><form id="register" class="ts-card"><h2>Create account</h2><label>Account type<select name="role" required><option value="nurse">Dental nurse</option><option value="practice">Dental practice</option></select></label><label>Full name<input name="name" required minlength="2" maxlength="120" autocomplete="name"></label><label>Practice name (if applicable)<input name="org" maxlength="150"></label><label>Phone<input name="phone" type="tel" autocomplete="tel"></label><label>Postcode / area<input name="postcode"></label><label>Email<input name="email" type="email" autocomplete="email" required></label><label>Password (12 characters minimum)<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><button class="btn">Register and verify email</button></form><form id="login" class="ts-card"><h2>Sign in</h2><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="btn">Login</button><button type="button" id="forgot" class="btn ghost" style="color:#071e31;border-color:#9ab6b8">Reset password</button></form></div></div><div id="dashboard" class="ts-hide"><div class="ts-row"><h2 id="welcome">Dashboard</h2><span id="badge" class="ts-pill"></span><button id="logout" class="btn">Sign out</button></div><div id="work"></div></div><div id="reset-area" class="ts-hide ts-card"><h2>Set new password</h2><form id="reset"><label>New password<input name="password" type="password" minlength="12" required></label><button class="btn">Update password</button></form></div></div></div></section></main><footer class="footer"><div class="container footer-bottom"><span>© ToothScout</span><a href="privacy.html">Privacy</a></div></footer><script src="script.js"></script><script type="module" src="account.js"></script></body></html>
+<!doctype html>
+<html lang="en-GB">
+
+<head>
+  <meta charset="utf-8">
+
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+
+  <title>My Account | ToothScout</title>
+
+  <link rel="icon" href="davison.svg" type="image/svg+xml">
+
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    /* ToothScout password visibility controls */
+
+    .ts-password-field {
+      position: relative;
+      width: 100%;
+    }
+
+    .ts-password-field input {
+      width: 100%;
+      padding-right: 110px;
+    }
+
+    .ts-password-toggle {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+
+      min-width: 85px;
+      min-height: 36px;
+      padding: 5px 9px;
+
+      border: 1px solid #b9d8d8;
+      border-radius: 7px;
+
+      background: #e8f6f5;
+      color: #075b62;
+
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .ts-password-toggle:hover {
+      background: #d3eeeb;
+    }
+
+    .ts-password-toggle:focus-visible {
+      outline: 3px solid #00b5ad;
+      outline-offset: 2px;
+    }
+
+    .ts-password-toggle svg {
+      width: 17px;
+      height: 17px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    @media (max-width: 480px) {
+      .ts-password-field input {
+        padding-right: 100px;
+      }
+
+      .ts-password-toggle {
+        min-width: 78px;
+        font-size: 11px;
+      }
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <!-- Header -->
+
+  <header class="header">
+
+    <div class="container nav">
+
+      <a class="logo" href="index.html">
+        <img src="logo-wordmark.svg" alt="ToothScout">
+      </a>
+
+      <nav class="links">
+        <a href="index.html">Home</a>
+        <a href="nurses.html">For Dental Nurses</a>
+        <a href="practices.html">For Practices</a>
+        <a class="active" href="account.html">My Account</a>
+      </nav>
+
+      <button class="menu" aria-label="Open navigation">
+        <i></i>
+        <i></i>
+      </button>
+
+    </div>
+
+  </header>
+
+  <main id="main">
+
+    <!-- Page heading -->
+
+    <section class="page-hero">
+
+      <div class="container">
+
+        <h1>Your ToothScout <em>account.</em></h1>
+
+        <p class="lead">
+          Register, manage shifts and keep ToothScout
+          in the middle of every booking.
+        </p>
+
+      </div>
+
+    </section>
+
+    <!-- Account area -->
+
+    <section class="section light-section">
+
+      <div class="container">
+
+        <div class="ts-panel">
+
+          <div
+            id="message"
+            class="ts-status"
+            role="status"
+            aria-live="polite"
+          >
+            Loading account…
+          </div>
+
+          <!-- Registration and login -->
+
+          <div id="auth-area">
+
+            <div class="ts-grid">
+
+              <!-- Registration -->
+
+              <form id="register" class="ts-card">
+
+                <h2>Create account</h2>
+
+                <label>
+                  Account type
+
+                  <select name="role" required>
+                    <option value="nurse">Dental nurse</option>
+                    <option value="practice">Dental practice</option>
+                  </select>
+                </label>
+
+                <label>
+                  Full name
+
+                  <input
+                    name="name"
+                    required
+                    minlength="2"
+                    maxlength="120"
+                    autocomplete="name"
+                  >
+                </label>
+
+                <label>
+                  Practice name (if applicable)
+
+                  <input
+                    name="org"
+                    maxlength="150"
+                  >
+                </label>
+
+                <label>
+                  Phone
+
+                  <input
+                    name="phone"
+                    type="tel"
+                    autocomplete="tel"
+                  >
+                </label>
+
+                <label>
+                  Postcode / area
+
+                  <input name="postcode">
+                </label>
+
+                <label>
+                  Email
+
+                  <input
+                    name="email"
+                    type="email"
+                    autocomplete="email"
+                    required
+                  >
+                </label>
+
+                <label>
+                  Password (12 characters minimum)
+
+                  <div class="ts-password-field">
+
+                    <input
+                      id="registerPassword"
+                      name="password"
+                      type="password"
+                      minlength="12"
+                      autocomplete="new-password"
+                      required
+                    >
+
+                    <button
+                      type="button"
+                      class="ts-password-toggle"
+                      data-password-toggle="registerPassword"
+                      aria-label="Show registration password"
+                      aria-pressed="false"
+                    >
+                      Show
+                    </button>
+
+                  </div>
+                </label>
+
+                <button class="btn" type="submit">
+                  Register and verify email
+                </button>
+
+              </form>
+
+              <!-- Login -->
+
+              <form id="login" class="ts-card">
+
+                <h2>Sign in</h2>
+
+                <label>
+                  Email
+
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    autocomplete="username"
+                  >
+                </label>
+
+                <label>
+                  Password
+
+                  <div class="ts-password-field">
+
+                    <input
+                      id="loginPassword"
+                      name="password"
+                      type="password"
+                      autocomplete="current-password"
+                      required
+                    >
+
+                    <button
+                      type="button"
+                      class="ts-password-toggle"
+                      data-password-toggle="loginPassword"
+                      aria-label="Show login password"
+                      aria-pressed="false"
+                    >
+                      Show
+                    </button>
+
+                  </div>
+                </label>
+
+                <button class="btn" type="submit">
+                  Login
+                </button>
+
+                <button
+                  type="button"
+                  id="forgot"
+                  class="btn ghost"
+                  style="color:#071e31;border-color:#9ab6b8"
+                >
+                  Reset password
+                </button>
+
+              </form>
+
+            </div>
+
+          </div>
+
+          <!-- Existing account dashboard -->
+
+          <div id="dashboard" class="ts-hide">
+
+            <div class="ts-row">
+
+              <h2 id="welcome">Dashboard</h2>
+
+              <span id="badge" class="ts-pill"></span>
+
+              <button id="logout" class="btn" type="button">
+                Sign out
+              </button>
+
+            </div>
+
+            <div id="work"></div>
+
+          </div>
+
+          <!-- Password reset -->
+
+          <div id="reset-area" class="ts-hide ts-card">
+
+            <h2>Set new password</h2>
+
+            <form id="reset">
+
+              <label>
+                New password
+
+                <div class="ts-password-field">
+
+                  <input
+                    id="resetPassword"
+                    name="password"
+                    type="password"
+                    minlength="12"
+                    autocomplete="new-password"
+                    required
+                  >
+
+                  <button
+                    type="button"
+                    class="ts-password-toggle"
+                    data-password-toggle="resetPassword"
+                    aria-label="Show new password"
+                    aria-pressed="false"
+                  >
+                    Show
+                  </button>
+
+                </div>
+              </label>
+
+              <button class="btn" type="submit">
+                Update password
+              </button>
+
+            </form>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+
+  <footer class="footer">
+
+    <div class="container footer-bottom">
+
+      <span>© ToothScout</span>
+
+      <a href="privacy.html">Privacy</a>
+
+    </div>
+
+  </footer>
+
+  <!-- Existing ToothScout scripts -->
+
+  <script src="script.js"></script>
+
+  <script type="module" src="account.js"></script>
+
+  <!-- Password visibility controls -->
+
+  <script>
+    document.querySelectorAll('[data-password-toggle]')
+      .forEach(function (button) {
+
+        button.addEventListener('click', function () {
+
+          const input = document.getElementById(
+            button.dataset.passwordToggle
+          );
+
+          if (!input) return;
+
+          const isCurrentlyHidden =
+            input.type === 'password';
+
+          input.type = isCurrentlyHidden
+            ? 'text'
+            : 'password';
+
+          const isNowVisible =
+            input.type === 'text';
+
+          button.textContent =
+            isNowVisible ? 'Hide' : 'Show';
+
+          button.setAttribute(
+            'aria-pressed',
+            String(isNowVisible)
+          );
+
+          button.setAttribute(
+            'aria-label',
+            isNowVisible
+              ? 'Hide password'
+              : 'Show password'
+          );
+
+        });
+
+      });
+  </script>
+
+</body>
+</html>
