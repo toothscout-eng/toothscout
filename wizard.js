@@ -428,10 +428,14 @@ if (step === 2) {
   sliderLabels.style.display = 'flex';
   sliderLabels.style.justifyContent = 'space-between';
   sliderLabels.style.fontSize = '12px';
-  // Match labels to the centres of the native range thumb at each end.
-  sliderLabels.style.paddingInline = '8px';
-  slider.style.width = '100%';
-  slider.style.marginInline = '0';
+  // Extend the native range by one thumb diameter so the thumb centre
+  // reaches the outermost label at either endpoint.
+  sliderLabels.style.paddingInline = '0';
+  slider.style.boxSizing = 'border-box';
+  slider.style.width = 'calc(100% + 16px)';
+  slider.style.marginLeft = '-8px';
+  slider.style.marginRight = '-8px';
+  slider.style.maxWidth = 'none';
 
   distances.forEach(distance => {
 
