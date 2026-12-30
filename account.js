@@ -18,7 +18,11 @@ async function ensureProfile(){
 }
 async function refresh(){
  if(recovering)return;
- try{const {data:{user:u},error}=await db.auth.getUser();if(error)throw error;user=u;
+try {
+  const { data: { session }, error } = await db.auth.getSession();
+  if (error) throw error;
+  const u = session?.user ?? null;
+  user = u;
  hide('auth-area',!u);hide('dashboard',!!u);hide('reset-area',false);
  if(!u){msg('Register or sign in to continue.');return}
  await ensureProfile();$('welcome').textContent='Hello, '+profile.full_name;$('badge').textContent=profile.role+' • '+profile.review;
