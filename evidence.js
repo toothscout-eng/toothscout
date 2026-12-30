@@ -22,6 +22,23 @@ const EXPIRY = {
   cv: {mode:'none', help:'A CV does not have an expiry date.'}
 };
 
+const GUIDANCE = {
+  gdc: 'Upload your current GDC registration evidence. ToothScout will check your registration against the live GDC register before approval.',
+  identity: 'Upload a clear, valid passport or photocard driving licence. The document must show your identity details and expiry date.',
+  proof_of_address: 'Upload a recent utility bill, council tax bill, broadband bill or bank statement showing your name and current residential address. This document has no expiry date. If you move home, notify ToothScout promptly and provide updated proof of address. A document used as proof of identity cannot also satisfy proof of address.',
+  rtw: 'Upload evidence of your right to work in the UK. If your permission is time-limited, enter its expiry date. ToothScout may need to carry out its own right-to-work verification.',
+  dbs: 'Upload your Enhanced DBS certificate. DBS certificates have no official expiry date; ToothScout will review the certificate and may request further checks.',
+  indemnity: 'Upload evidence of your current professional indemnity cover showing the policyholder, cover and renewal or expiry date.',
+  hepb: 'Upload your occupational-health or Hepatitis B evidence. If it contains a follow-up or review date, ToothScout may ask for updated confirmation.',
+  bls: 'Upload your most recent Basic or Immediate Life Support training evidence. ToothScout may request further confirmation of current training.',
+  safeguarding: 'Upload your most recent safeguarding training certificate. ToothScout will assess whether the training remains current and suitable.',
+  qualification: 'Upload your dental nursing qualification certificate, such as your NEBDN National Diploma.',
+  cv: 'Upload your current CV showing your professional experience and employment history. This document is recommended.'
+};
+function updateGuidance() {
+  $('document-guidance').textContent = GUIDANCE[$('kind').value] || '';
+}
+
 function message(text, error = false) {
   $('message').textContent = text;
   $('message').dataset.state = error ? 'error' : 'success';
@@ -42,10 +59,33 @@ function updateExpiry() {
   date.required = showDate;
   if (!showDate) date.value = '';
   $('expiry-help').textContent = policy.help;
+  updateGuidance();
 }
-$('kind').addEventListener('change', () => { $('expiry-choice').value = ''; updateExpiry(); });
+$('kind').addEventListener('change', () => { $('next-evidence').hidden = true; $('expiry-choice').value = ''; updateExpiry(); });
 $('expiry-choice').addEventListener('change', updateExpiry);
-updateExpiry();
+
+// Links from Step 4 identify the exact document category; no second selection.
+// Invalid or missing category parameters retain the ordinary dropdown.
+const requestedKind = new URLSearchParams(window.location.search).get('kind');
+const knownKind = requestedKind && Object.hasOwn(EXPIRY, requestedKind);
+const ORDER = ['gdc','identity','proof_of_address','rtw','dbs','indemnity','hepb','bls','safeguarding','qualification','cv'];
+const wizardReturn = 'wizard.html?step=4';
+function nextEvidence() {
+  const index = ORDER.indexOf($('kind').value);
+  location.href = index >= 0 && index < ORDER.length - 1 ? 'evidence.html?kind=' + encodeURIComponent(ORDER[index+1]) : wizardReturn;
+}
+$('evidence-back').href = wizardReturn;
+$('next-evidence').addEventListener('click', nextEvidence);
+$('next-evidence').hidden = true;
+if (knownKind) {
+  $('kind').value = requestedKind;
+  $('kind-picker').classList.add('ts-evidence-hidden');
+  const selected = $('selected-kind');
+  selected.classList.remove('ts-evidence-hidden');
+  selected.textContent = 'Uploading: ' + $('kind').selectedOptions[0].textContent;
+}
+if (!knownKind) { $('kind').value = ''; updateExpiry(); }
+else updateExpiry();
 
 async function refresh() {
   const {data,error} = await db.from('ts_nurse_evidence')
@@ -89,9 +129,13 @@ $('upload').addEventListener('submit', async event => {
     });
     if(error) throw Error('File uploaded but record could not be saved. Contact administrator. ' + error.message);
     objectPath = null;
-    form.reset(); updateExpiry();
+    form.reset();
+    if (knownKind) $('kind').value = requestedKind;
+    updateExpiry();
     message('Submitted for administrator review.');
     await refresh();
+    $('next-evidence').hidden = false;
+    $('next-evidence').textContent = ORDER.indexOf(kind) === ORDER.length - 1 ? 'Return to document checklist →' : 'Continue to next document →';
   } catch(error) {
     message('Error: ' + error.message,true);
     // An upload may have succeeded before a database insert failed.
