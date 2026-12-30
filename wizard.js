@@ -454,3 +454,154 @@ if (step === 3) {
   p.append(links);
 
 }
+
+// ============================================================
+// STEP 5 - PAYMENT DETAILS
+// ============================================================
+
+if (step === 4) {
+
+  paragraph(
+    p,
+    'Provide your payment details so ToothScout can arrange payment for completed shifts. Your banking information is stored separately from your onboarding answers.'
+  );
+
+  const paymentStatus = document.createElement('div');
+
+  paymentStatus.className = 'summary';
+
+  const paymentTitle = document.createElement('strong');
+
+  paymentTitle.textContent = bankReady
+    ? 'Payment details saved'
+    : 'Payment details required';
+
+  const paymentDescription = document.createElement('p');
+
+  paymentDescription.textContent = bankReady
+    ? 'Your bank details have been recorded. You can update them below if necessary.'
+    : 'Please complete your bank details before submitting your application.';
+
+  paymentStatus.append(
+    paymentTitle,
+    paymentDescription
+  );
+
+  p.append(paymentStatus);
+
+  // ----------------------------------------------------------
+  // BANK DETAILS
+  // ----------------------------------------------------------
+
+  const paymentFields = document.createElement('div');
+
+  paymentFields.className = 'fields';
+
+  const bankFields = [
+    {
+      label: 'Account holder name',
+      key: 'bank_holder',
+      type: 'text',
+      autocomplete: 'off'
+    },
+    {
+      label: 'Bank or building society name',
+      key: 'bank_name',
+      type: 'text',
+      autocomplete: 'off'
+    },
+    {
+      label: 'Sort code',
+      key: 'bank_sort',
+      type: 'text',
+      autocomplete: 'off'
+    },
+    {
+      label: 'Account number',
+      key: 'bank_account',
+      type: 'text',
+      autocomplete: 'off'
+    }
+  ];
+
+  for (const item of bankFields) {
+
+    const wrapper = document.createElement('label');
+
+    wrapper.className = 'field';
+
+    wrapper.textContent = item.label;
+
+    const input = document.createElement('input');
+
+    input.type = item.type;
+
+    // IMPORTANT:
+    // No name attribute is assigned to bank inputs.
+    // This prevents snapshot() from placing banking
+    // information into the general wizard draft.
+
+    input.dataset.bank = item.key.replace('bank_', '');
+
+    input.autocomplete = item.autocomplete;
+
+    input.required = !bankReady;
+
+    if (item.key === 'bank_sort') {
+
+      input.inputMode = 'numeric';
+
+      input.maxLength = 8;
+
+      input.placeholder = '00-00-00';
+
+    }
+
+    if (item.key === 'bank_account') {
+
+      input.inputMode = 'numeric';
+
+      input.maxLength = 8;
+
+      input.placeholder = '12345678';
+
+    }
+
+    wrapper.append(input);
+
+    paymentFields.append(wrapper);
+  }
+
+  p.append(paymentFields);
+
+  // ----------------------------------------------------------
+  // SAVE BANK DETAILS
+  // ----------------------------------------------------------
+
+  const savePaymentButton = document.createElement('button');
+
+  savePaymentButton.type = 'button';
+
+  savePaymentButton.className = 'btn primary';
+
+  savePaymentButton.textContent = bankReady
+    ? 'Update payment details'
+    : 'Save payment details securely';
+
+  savePaymentButton.addEventListener(
+    'click',
+    saveBank
+  );
+
+  p.append(savePaymentButton);
+
+  const paymentNotice = document.createElement('p');
+
+  paymentNotice.className = 'hint';
+
+  paymentNotice.textContent =
+    'Your bank details are used for payment administration. ToothScout must verify your application before you can accept shifts.';
+
+  p.append(paymentNotice);
+
+}
