@@ -241,3 +241,216 @@ if (step === 2) {
     )
   );
 }
+
+// ============================================================
+// STEP 4 - DOCUMENTS AND PROFESSIONAL REFERENCES
+// ============================================================
+
+if (step === 3) {
+
+  paragraph(
+    p,
+    'Upload your compliance documents and provide two professional references. All documents and references must be reviewed by ToothScout before approval.'
+  );
+
+  // ==========================================================
+  // DOCUMENT CHECKLIST
+  // ==========================================================
+
+  const kinds = [
+    ['gdc', 'GDC registration'],
+    ['identity', 'Proof of identity'],
+    ['proof_of_address', 'Proof of address'],
+    ['rtw', 'Right to work'],
+    ['dbs', 'Enhanced DBS'],
+    ['indemnity', 'Professional indemnity'],
+    ['hepb', 'Hepatitis B / occupational health'],
+    ['bls', 'Basic or immediate life support'],
+    ['safeguarding', 'Safeguarding'],
+    ['qualification', 'Dental nursing qualification'],
+    ['cv', 'CV (recommended)']
+  ];
+
+  const list = document.createElement('div');
+
+  list.className = 'evidence-list';
+
+  for (const [kind, label] of kinds) {
+
+    const row = document.createElement('div');
+
+    row.className = 'evidence-row';
+
+    const title = document.createElement('strong');
+
+    title.textContent = label;
+
+    const match = evidence
+      .filter(item => item.kind === kind)
+      .sort(
+        (a, b) =>
+          String(b.uploaded_at).localeCompare(
+            String(a.uploaded_at)
+          )
+      )[0];
+
+    const status = document.createElement('span');
+
+    status.className = 'ts-evidence-status';
+
+    status.textContent = match
+      ? (match.status || 'Uploaded')
+      : 'Not uploaded';
+
+    const link = document.createElement('a');
+
+    link.href = 'evidence.html';
+
+    link.textContent = 'Manage evidence ↗';
+
+    row.append(title, status, link);
+
+    list.append(row);
+  }
+
+  p.append(list);
+
+  // ==========================================================
+  // IDENTITY AND ADDRESS GUIDANCE
+  // ==========================================================
+
+  const identityGuidance = document.createElement('div');
+
+  identityGuidance.className = 'summary';
+
+  const identityTitle = document.createElement('strong');
+
+  identityTitle.textContent =
+    'Proof of identity and address requirements';
+
+  identityGuidance.append(identityTitle);
+
+  paragraph(
+    identityGuidance,
+    'Proof of identity: Upload a valid passport or photocard driving licence.'
+  );
+
+  paragraph(
+    identityGuidance,
+    'Proof of address: Upload a recent council tax bill, utility bill, broadband bill, bank statement or another accepted document showing your name and current residential address.'
+  );
+
+  paragraph(
+    identityGuidance,
+    'The same document cannot be used for both proof of identity and proof of address. If you use your driving licence as identification, you must provide a different document as proof of address.'
+  );
+
+  paragraph(
+    identityGuidance,
+    'For bills and statements, please use documents dated within the last three months. Current driving licences and annual council tax bills may be accepted subject to verification.'
+  );
+
+  p.append(identityGuidance);
+
+  const notice = document.createElement('p');
+
+  notice.className = 'hint';
+
+  notice.textContent =
+    'Your documents are uploaded through the secure evidence page. Uploading a document does not mean it has been verified. ToothScout will review the evidence before approving your application.';
+
+  p.append(notice);
+
+  // ==========================================================
+  // PROFESSIONAL REFERENCES
+  // ==========================================================
+
+  const referencesTitle = document.createElement('h3');
+
+  referencesTitle.textContent =
+    'Professional references';
+
+  p.append(referencesTitle);
+
+  paragraph(
+    p,
+    'Two professional references are mandatory. Please provide referees who can confirm your dental nursing experience, professional conduct and employment history. Both references must be completed before your application can be submitted.'
+  );
+
+  for (let i = 1; i <= 2; i++) {
+
+    const box = document.createElement('fieldset');
+
+    box.className = 'reference-card';
+
+    const legend = document.createElement('legend');
+
+    legend.textContent = 'Reference ' + i;
+
+    box.append(legend);
+
+    const referenceFields = document.createElement('div');
+
+    referenceFields.className = 'fields';
+
+    const fields = [
+      ['Practice name', 'practice', 'text', true],
+      ['Practice location', 'location', 'text', true],
+      ['Your role at this practice', 'nurse_role', 'text', true],
+      ['Referee name', 'name', 'text', true],
+      ['Referee professional role', 'role', 'text', true],
+      ['Professional email address', 'email', 'email', true],
+      ['Telephone (optional)', 'phone', 'tel', false],
+      ['Worked from', 'from', 'month', true],
+      ['Worked until (leave blank if currently employed)', 'until', 'month', false]
+    ];
+
+    for (const [
+      label,
+      key,
+      type,
+      required
+    ] of fields) {
+
+      referenceFields.append(
+        field(
+          label,
+          'ref' + i + '_' + key,
+          type,
+          required
+        )
+      );
+    }
+
+    box.append(referenceFields);
+
+    p.append(box);
+  }
+
+  // ==========================================================
+  // ADDITIONAL COMPLIANCE LINKS
+  // ==========================================================
+
+  const links = document.createElement('div');
+
+  links.className = 'evidence-links';
+
+  const pages = [
+    ['Upload documents', 'evidence.html'],
+    ['Compliance overview', 'compliance.html']
+  ];
+
+  for (const [label, url] of pages) {
+
+    const link = document.createElement('a');
+
+    link.href = url;
+
+    link.textContent = label + ' ↗';
+
+    links.append(link);
+  }
+
+  p.append(links);
+
+}
