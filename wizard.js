@@ -113,7 +113,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const identityPath = identity.object_path;
     const addressPath = address.object_path;
     if (identityPath && addressPath && identityPath === addressPath) return false;
-    return KINDS.filter(([key]) => key !== 'cv').every(([key]) => accepted.some(item => item.kind === key));
+    return KINDS.filter(([key]) => !['cv', 'qualification'].includes(key)).every(([key]) => accepted.some(item => item.kind === key));
   }
   function sectionChecks() {
     const d = state.draft;
@@ -510,7 +510,6 @@ if (step === 3) {
     ['hepb', 'Hepatitis B / occupational health'],
     ['bls', 'Basic or immediate life support'],
     ['safeguarding', 'Safeguarding'],
-    ['qualification', 'Dental nursing qualification'],
     ['cv', 'CV (recommended)']
   ];
 
@@ -670,31 +669,6 @@ if (step === 3) {
     p.append(box);
   }
 
-  // ==========================================================
-  // ADDITIONAL COMPLIANCE LINKS
-  // ==========================================================
-
-  const links = document.createElement('div');
-
-  links.className = 'evidence-links';
-
-  const pages = [
-    ['Upload documents', 'evidence.html'],
-    ['Compliance overview', 'compliance.html']
-  ];
-
-  for (const [label, url] of pages) {
-
-    const link = document.createElement('a');
-
-    link.href = url;
-
-    link.textContent = label + ' ↗';
-
-    links.append(link);
-  }
-
-  p.append(links);
 
 }
 
