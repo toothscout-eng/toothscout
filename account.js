@@ -144,6 +144,7 @@ async function refresh() {
     await ensureProfile();
 
     // ADMINISTRATOR
+    // Approved administrators enter the Control Centre.
     if (
       profile.role === 'admin' &&
       profile.review === 'approved'
@@ -152,15 +153,16 @@ async function refresh() {
       return;
     }
 
-    // NURSE
-    // Pending nurses can complete onboarding immediately.
-    // Final placement approval is a separate process.
+    // DENTAL NURSE
+    // Approved nurses enter their nurse portal.
+    // All other nurses enter the new guided onboarding.
+    // This uses the existing authenticated session.
     if (profile.role === 'nurse') {
 
       if (profile.review === 'approved') {
         window.location.replace('nurse-portal.html');
       } else {
-        window.location.replace('onboarding.html');
+        window.location.replace('wizard.html');
       }
 
       return;
