@@ -44,21 +44,23 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       status.style.color = error ? '#B42318' : pending ? '#175CD3' : '#087568';
     }
     if(!node) return;
-    clearTimeout(notificationTimer);
-    node.textContent = (success ? '✓ ' : error ? '⚠ ' : '') + message;
-    node.setAttribute('role', error ? 'alert' : 'status');
-    node.style.setProperty('background-color',error ? '#FEECEB' : pending ? '#EAF3FF' : '#E5F7F1','important');
-    node.style.setProperty('color',error ? '#B42318' : pending ? '#175CD3' : '#087568','important');
-    node.style.setProperty('border-color',error ? '#FECACA' : pending ? '#BFDBFE' : '#B5E5D6','important');
+    // Keep routine autosave feedback in the fixed top-right status only.
+    // This prevents the banner changing the page height on every keystroke.
+    if(!error) {
+      node.textContent = '';
+      node.style.display = 'none';
+      node.style.padding = '0';
+      node.style.margin = '0';
+      node.style.border = '0';
+      return;
+    }
+    node.textContent = '⚠ ' + message;
+    node.setAttribute('role','alert');
+    node.style.setProperty('background-color','#FEECEB','important');
+    node.style.setProperty('color','#B42318','important');
     node.style.borderRadius = '12px';
     node.style.padding = '12px 16px';
-    node.style.transition = 'opacity 250ms ease';
-    node.style.opacity = '1';
     node.style.display = 'block';
-    if(success) notificationTimer = setTimeout(() => {
-      node.style.opacity = '0';
-      setTimeout(() => { if(node.style.opacity === '0') node.style.display = 'none'; },260);
-    },3000);
   };
   const err = (context, error) => { console.error('[ToothScout] ' + context, error); state.lastError = context + ': ' + (error?.message || String(error)); toast(state.lastError); };
   function sanitize(input) {
@@ -202,12 +204,14 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 // ============================================================
 if (step === 0) {
   paragraph(p, 'Tell us about yourself so ToothScout can identify and contact you.');
-  f.append(
+  const personalFields = el('div', 'fields');
+  personalFields.append(
     field('First name', 'first_name', 'text', true),
     field('Last name', 'last_name', 'text', true),
     field('Email address', 'email', 'email', true),
     field('Telephone', 'phone', 'tel', true)
   );
+  p.append(personalFields);
   p.append(el('h3', '', 'Your residential address'));
   paragraph(p, 'Please enter the full address where you currently live.');
   const address = el('fieldset', 'reference-card');
