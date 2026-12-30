@@ -1,1 +1,73 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ToothScout | Evidence</title><link rel="stylesheet" href="nurse-portal.css"></head><body><header class="np-top"><a href="nurse-portal.html">Tooth<span>Scout</span></a><a href="nurse-portal.html">Back to nurse portal</a></header><main class="np-shell"><h1>My professional evidence</h1><p id="message">Checking access…</p><section><p class="notice">Development testing only. Upload fictional PDF or image files, not real DBS, health, passport or bank documents.</p><form id="upload"><label>Document type<select name="kind"><option value="gdc">GDC registration evidence</option><option value="indemnity">Professional indemnity</option><option value="life_support">Life support training</option><option value="safeguarding">Safeguarding training</option><option value="qualification">Dental nursing qualification</option></select></label><label>Issued on<input type="date" name="issued_on"></label><label>Expires on (if applicable)<input type="date" name="expires_on"></label><label>Document (PDF/JPEG/PNG, max 5MB)<input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required></label><button>Submit for review</button></form></section><section><h2>My submissions</h2><div id="records"></div></section></main><script type="module" src="evidence.js"></script></body></html>
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ToothScout | Evidence</title>
+  <link rel="stylesheet" href="nurse-portal.css">
+  <style>
+    .ts-evidence-hint{color:#496d78;font-size:.9rem;line-height:1.5;margin:.4rem 0 1rem}
+    .ts-evidence-hidden{display:none!important}
+    .ts-evidence-notice{background:#e5f7f1;color:#075c56;border:1px solid #b5e5d6;border-radius:12px;padding:14px 16px;line-height:1.55;margin:12px 0 18px}
+    .ts-evidence-check{display:flex;align-items:flex-start;gap:10px;margin:16px 0;line-height:1.5}
+    .ts-evidence-check input{width:auto;min-width:18px;min-height:18px;margin-top:3px}
+    #message[data-state="error"]{color:#a52c2c}
+    #message[data-state="success"]{color:#087568}
+    #upload button:disabled{opacity:.55;cursor:wait}
+  </style>
+</head>
+<body>
+<header class="np-top"><a href="nurse-portal.html">Tooth<span>Scout</span></a><a href="wizard.html">Back to onboarding</a></header>
+<main class="np-shell">
+  <h1>My professional evidence</h1>
+  <p>Upload your professional and compliance documents securely for ToothScout review.</p>
+  <p id="message" role="status" aria-live="polite">Checking access…</p>
+  <section>
+    <div class="ts-evidence-notice" role="note">
+      <strong>Keep your details and evidence up to date.</strong><br>
+      You are responsible for ensuring the personal details and documents you provide to ToothScout remain accurate and current. If you move home, notify ToothScout promptly so your residential address can be updated, and provide new proof of address. Proof of address has no expiry date, but ToothScout may ask for a recent document or updated evidence during review.
+    </div>
+    <form id="upload">
+      <label>Document type
+        <select name="kind" id="kind" required>
+          <option value="gdc">GDC registration evidence</option>
+          <option value="identity">Proof of identity</option>
+          <option value="proof_of_address">Proof of address</option>
+          <option value="rtw">Right to work</option>
+          <option value="dbs">Enhanced DBS</option>
+          <option value="indemnity">Professional indemnity</option>
+          <option value="hepb">Hepatitis B / occupational health</option>
+          <option value="bls">Basic or immediate life support</option>
+          <option value="safeguarding">Safeguarding training</option>
+          <option value="qualification">Dental nursing qualification</option>
+          <option value="cv">CV (recommended)</option>
+        </select>
+      </label>
+      <div id="expiry-controls">
+        <label id="expiry-choice-label">Does this document have an expiry date?
+          <select id="expiry-choice" name="expiry_choice">
+            <option value="">Please select</option>
+            <option value="yes">Yes, it has an expiry date</option>
+            <option value="no">No expiry date</option>
+          </select>
+        </label>
+        <label id="expiry-date-label">Expiry date
+          <input id="expires-on" type="date" name="expires_on">
+        </label>
+        <p id="expiry-help" class="ts-evidence-hint"></p>
+      </div>
+      <label>Document (PDF/JPEG/PNG, max 5MB)
+        <input type="file" name="file" accept="application/pdf,image/jpeg,image/png" required>
+      </label>
+      <label class="ts-evidence-check">
+        <input type="checkbox" name="accuracy_confirmed" id="accuracy-confirmed" required>
+        <span>I confirm that the information and evidence I am submitting are accurate and current, and I will notify ToothScout promptly of changes affecting them, including any change of residential address.</span>
+      </label>
+      <button id="upload-button" type="submit">Submit for review</button>
+    </form>
+  </section>
+  <section><h2>My submissions</h2><div id="records"></div></section>
+</main>
+<script type="module" src="evidence.js"></script>
+</body>
+</html>
