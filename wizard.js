@@ -174,94 +174,32 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const bankReady = state.bankReady;
   // ============================================================
   // STEP 1 - ABOUT YOU / RESIDENTIAL ADDRESS
-  // ============================================================
-  if (step === 0) {
-    paragraph(p, 'Tell us about yourself so ToothScout can identify and contact you.');
-    f.append(
-      field('First name', 'first_name', 'text', true),
-      field('Last name', 'last_name', 'text', true),
-      field('Email address', 'email', 'email', true),
-      field('Telephone', 'phone', 'tel', true)
-    );
-    const addressTitle = document.createElement('h3');
-    addressTitle.textContent = 'Your residential address';
-    p.append(addressTitle);
-    paragraph(p, 'Enter the address where you currently live. If postcode lookup cannot identify your property, use the manual address fields below.');
-    const postcodeField = field('Postcode', 'postcode', 'text', true);
-    const postcodeInput = postcodeField.querySelector('input');
-    postcodeInput.autocomplete = 'postal-code';
-    postcodeInput.addEventListener('change', () => {
-      const cleaned = postcodeInput.value.toUpperCase().replace(/\s+/g, '');
-      if(cleaned.length >= 5) {
-        const formatted = cleaned.slice(0,-3) + ' ' + cleaned.slice(-3);
-        postcodeInput.value = formatted;
-        draft.postcode = formatted;
-        changed();
-      }
-    });
-    f.append(postcodeField);
-    const postcodeActions = document.createElement('div');
-    postcodeActions.className = 'field wide';
-    const lookup = document.createElement('button');
-    lookup.type = 'button';
-    lookup.className = 'btn';
-    lookup.textContent = 'Check postcode (free)';
-    const lookupStatus = document.createElement('p');
-    lookupStatus.className = 'hint';
-    lookupStatus.setAttribute('aria-live','polite');
-    lookup.addEventListener('click', async () => {
-      const code = text(postcodeInput.value).replace(/\s+/g,'').toUpperCase();
-      if(!/^[A-Z]{1,2}\d[A-Z\d]?\d[A-Z]{2}$/.test(code)) {
-        lookupStatus.textContent = 'Please enter a valid UK postcode.';
-        return;
-      }
-      lookup.disabled = true;
-      lookupStatus.textContent = 'Checking postcode…';
-      try {
-        const response = await fetch('https://api.postcodes.io/postcodes/' + encodeURIComponent(code));
-        if(!response.ok) throw new Error('Postcode not found. You can still enter your address manually.');
-        const payload = await response.json();
-        if(!payload?.result?.postcode) throw new Error('Postcode not found.');
-        draft.postcode = payload.result.postcode;
-        postcodeInput.value = draft.postcode;
-        changed();
-        lookupStatus.textContent = 'Postcode recognised. Please enter your house or flat, street and town below. This free service does not list individual residential properties.';
-      } catch(error) {
-        lookupStatus.textContent = error.message || 'Postcode lookup unavailable. Enter your address manually.';
-      } finally { lookup.disabled = false; }
-    });
-    postcodeActions.append(lookup,lookupStatus);
-    f.append(postcodeActions);
-    const manual = document.createElement('fieldset');
-    manual.className = 'reference-card';
-    const legend = document.createElement('legend');
-    legend.textContent = 'Enter residential address manually';
-    manual.append(legend);
-    const manualFields = document.createElement('div');
-    manualFields.className = 'fields';
-    manualFields.append(
-      field('House / flat number and street (address line 1)', 'address_line1', 'text', true),
-      field('Address line 2 (optional)', 'address_line2', 'text', false),
-      field('Town or city', 'address_town', 'text', true),
-      field('County (optional)', 'address_county', 'text', false)
-    );
-    manual.querySelector('legend').setAttribute('aria-label','Manual residential address entry');
-    manual.append(manualFields);
-    p.append(manual);
-  }
-
-  // ============================================================
-  if (step === 0) {
-    paragraph(p, 'Tell us about yourself so ToothScout can identify and contact you.');
-    f.append(
-      field('First name', 'first_name', 'text', true),
-      field('Last name', 'last_name', 'text', true),
-      field('Email address', 'email', 'email', true),
-      field('Telephone', 'phone', 'tel', true),
-      field('Postcode', 'postcode', 'text', true)
-    );
-  }
-
+// ============================================================
+// STEP 1 - ABOUT YOU AND RESIDENTIAL ADDRESS
+// ============================================================
+if (step === 0) {
+  paragraph(p, 'Tell us about yourself so ToothScout can identify and contact you.');
+  f.append(
+    field('First name', 'first_name', 'text', true),
+    field('Last name', 'last_name', 'text', true),
+    field('Email address', 'email', 'email', true),
+    field('Telephone', 'phone', 'tel', true)
+  );
+  p.append(el('h3', '', 'Your residential address'));
+  paragraph(p, 'Please enter the full address where you currently live.');
+  const address = el('fieldset', 'reference-card');
+  address.append(el('legend', '', 'Residential address details'));
+  const fields = el('div', 'fields');
+  fields.append(
+    field('House / flat number and street (address line 1)', 'address_line1', 'text', true),
+    field('Address line 2 (optional)', 'address_line2', 'text', false),
+    field('Town or city', 'address_town', 'text', true),
+    field('County (optional)', 'address_county', 'text', false),
+    field('Postcode', 'postcode', 'text', true)
+  );
+  address.append(fields);
+  p.append(address);
+}
 // ============================================================
 // STEP 2 - PROFESSIONAL PROFILE
 // ============================================================
