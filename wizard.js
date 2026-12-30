@@ -15,6 +15,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
       load: { name: 'ts_onboarding_get_or_create', args: () => ({}) },
       save: { name: 'ts_wizard_save', args: data => ({ p_answers: data, p_completed: validSections().filter(section => ['personal','professional','availability','documents'].includes(section)) }) },
       bankStatus: { name: 'ts_bank_status', args: () => ({}) },
+      bankRead: { name: 'ts_bank_read_own', args: () => ({}) },
       bankSave: { name: 'ts_bank_save', args: data => ({ p_holder: data.holder, p_bank: data.name, p_sort: data.sort, p_account: data.account }) },
       submit: { name: 'ts_onboarding_submit', args: () => ({}) }
     }
@@ -23,7 +24,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
-  const state = { step: 0, draft: {}, evidence: [], bankReady: false, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
+  const state = { step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const el = (tag, className, text) => { const x = document.createElement(tag); if(className) x.className = className; if(text !== undefined) x.textContent = text; return x; };
   const text = value => String(value ?? '').trim();
@@ -190,7 +191,11 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     const steps = $('#steps'); if(steps) {
       steps.replaceChildren();
       TITLES.forEach((title,i) => {
-        const row=el('div','step'+(i===state.step?' active':'')+(i<state.step?' done':''),title);
+        const row=el('button','step'+(i===state.step?' active':'')+(i<state.step?' done':''),title);
+        row.type='button'; row.style.display='block'; row.style.width='100%'; row.style.textAlign='left';
+        row.style.cursor='pointer'; row.style.border='0'; row.style.background='transparent';
+        row.disabled=state.busy || state.submitted; row.setAttribute('aria-current',i===state.step?'step':'false');
+        row.addEventListener('click',()=>navigate(i,true));
         steps.append(row);
       });
     }
@@ -997,12 +1002,12 @@ if (step === 5) {
     updateProgress();
     updateSubmitAvailability();
   }
-  async function navigate(next) {
+  async function navigate(next, sidebar=false) {
     if(state.busy) return;
     clearTimeout(state.saveTimer);
     if(state.dirty || state.savePromise) { try { await saveDraft(); if(state.dirty) throw new Error('Unsaved changes remain'); } catch(e) { err('Unable to save before continuing',e); return; } }
     // Backwards navigation is always allowed. Forward navigation requires the current section.
-    if (next > state.step) {
+    if (next > state.step && !sidebar) {
       if (state.step < 5) {
         const key = ['personal','professional','availability','documents','payment'][state.step];
         if (!sectionChecks()[key]) {
@@ -1030,6 +1035,7 @@ if (step === 5) {
         } catch(e) { err('Unable to verify saved answers', e); return; }
       }
     }
+    if(sidebar && next===5 && !Object.values(sectionChecks()).every(Boolean)) { toast('Complete all onboarding sections before returning to final review.'); return; }
     state.step=Math.max(0,Math.min(5,next)); render(); window.scrollTo({top:0,behavior:'smooth'});
   }
   async function saveBank() {
@@ -1037,9 +1043,38 @@ if (step === 5) {
     const values={}; document.querySelectorAll('#panel [data-bank]').forEach(input=>{values[input.dataset.bank]=input.value.trim();});
     if(!filled(values.holder)||!filled(values.name)||digits(values.sort).length!==6||digits(values.account).length!==8) { toast('Enter account holder, bank name, six-digit sort code and eight-digit account number.'); return; }
     state.busy=true;
-    try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
+    try { await rpc('bankSave',{holder:values.holder,name:values.name,sort:digits(values.sort),account:digits(values.account)}); const status=await rpc('bankStatus'); state.bankReady=readBankStatus(status); if(state.bankReady) await refreshBankDetails(); if(!state.bankReady) throw new Error('Bank save returned, but bank status did not confirm completion.'); toast('Payment details saved securely'); render(); }
     catch(e) { err('Bank details not confirmed as saved',e); }
     finally { state.busy=false; render(); }
+  }
+  async function refreshBankDetails() {
+    // Bank values stay in memory only, never in the autosaved onboarding draft.
+    const result = await rpc('bankRead');
+    const row = Array.isArray(result) ? result[0] : result;
+    state.bankDetails = row && row.account_holder ? row : null;
+    state.bankReady = !!state.bankDetails;
+  }
+  function bankSummary(container) {
+    if (!state.bankDetails) {
+      container.append(el('p','hint','Bank information is unavailable. Check the secure bank retrieval function before submitting.'));
+      return;
+    }
+    const b = state.bankDetails;
+    const summary = el('div','summary');
+    summary.append(el('strong','','Saved bank details'));
+    const holder=el('p','', 'Account holder: '+b.account_holder);
+    const bank=el('p','', 'Bank: '+b.bank_name);
+    const sort=el('p',''); const account=el('p','');
+    const masked = () => {sort.textContent='Sort code: **-**-'+String(b.sort_code).slice(-2); account.textContent='Account number: ****'+String(b.account_number).slice(-4);};
+    const reveal=el('button','','Show full bank details'); reveal.type='button';
+    let visible=false;
+    reveal.addEventListener('click',()=>{
+      visible=!visible;
+      if(visible) {sort.textContent='Sort code: '+String(b.sort_code).replace(/(\d{2})(\d{2})(\d{2})/,'$1-$2-$3'); account.textContent='Account number: '+b.account_number;}
+      else masked();
+      reveal.textContent=visible?'Hide bank details':'Show full bank details';
+    });
+    masked(); summary.append(holder,bank,sort,account,reveal); container.append(summary);
   }
   function readBankStatus(data) { const row=Array.isArray(data)?data[0]:data; return row===true || row?.saved===true || row?.has_bank_details===true || row?.ready===true || row?.bank_ready===true; }
   function readStatus(data) { const row=Array.isArray(data)?data[0]:data; return text(row?.status || row?.application_status || row?.onboarding_status).toLowerCase(); }
@@ -1058,7 +1093,7 @@ if (step === 5) {
       if(state.dirty || state.savePromise) await saveDraft();
       if(state.dirty) throw new Error('Unsaved answers remain. Submission stopped.');
       await refreshEvidence();
-      const bank=await rpc('bankStatus'); state.bankReady=readBankStatus(bank);
+      await refreshBankDetails();
       if(!Object.values(sectionChecks()).every(Boolean)) { toast('Your application is incomplete. Please complete all five sections.'); return; }
       // A server-side transaction must validate references, evidence, and status.
       // The client cannot make an unverified submission function safe.
@@ -1086,7 +1121,7 @@ if (step === 5) {
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
       if(!filled(state.draft.email) && data.user.email) state.draft.email=data.user.email;
       try {await refreshEvidence();} catch(e) {err('Evidence could not be loaded',e);}
-      try {state.bankReady=readBankStatus(await rpc('bankStatus'));} catch(e) {err('Bank status could not be verified',e);}
+      try {await refreshBankDetails();} catch(e) {state.bankReady=false; err('Bank details could not be retrieved',e);}
       render();
     } catch(e) {err('Unable to initialize onboarding',e);}
   }
