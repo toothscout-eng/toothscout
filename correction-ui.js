@@ -58,7 +58,7 @@ export async function mountAdminCorrections({db,nurse,refresh}){
 const EDIT_FIELDS={
  personal:[['first_name','First name'],['last_name','Last name'],['email','Email'],['phone','Telephone'],['address_line1','Address line 1'],['address_line2','Address line 2'],['address_town','Town or city'],['address_county','County'],['postcode','Postcode']],
  professional:[['gdc','GDC number'],['experience','Years of experience'],['software','Software'],['specialisms','Specialisms'],['reception_willing','Reception duties']],
- availability:[['days','Working days'],['radius','Travel radius (miles)'],['transport','Transport options']],
+ availability:[['days','Working days (comma separated)'],['radius','Travel radius (miles)'],['transport','Transport (comma separated)']],
  references:[
  ['ref1_practice','Dental practice or organisation'],['ref1_location','Practice location'],['ref1_nurse_role','Your position at this practice'],['ref1_name','Referee full name'],['ref1_role','Referee position / job title'],['ref1_email','Referee email'],['ref1_phone','Referee telephone'],['ref1_from','Employment start date'],['ref1_until','Employment end date'],
  ['ref2_practice','Dental practice or organisation'],['ref2_location','Practice location'],['ref2_nurse_role','Your position at this practice'],['ref2_name','Referee full name'],['ref2_role','Referee position / job title'],['ref2_email','Referee email'],['ref2_phone','Referee telephone'],['ref2_from','Employment start date'],['ref2_until','Employment end date']]
@@ -77,10 +77,10 @@ export async function mountNurseCorrections({db,nurse,status}){
   const forms=[];
   for(const r of rows){
    const card=make('article','tc-item');card.append(make('span','tc-light tc-'+r.status,TONES[r.status]||r.status),make('h3','',LABEL[r.section_key]||r.section_key));
-   if(r.comment && r.status==='awaiting_nurse'){const note=make('aside','tc-instruction');note.append(make('strong','','ToothScout comment: What you need to correct'),make('p','',r.comment));card.append(note)}
+   if(r.comment && r.status==='awaiting_nurse')card.append(make('p','tc-instruction',r.comment));
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
-    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);if(r.status!=='accepted')card.append(await sectionThread(db,nurse,r.section_key,false));continue}
+    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue}
     const form=make('form','tc-edit-form');const inputs=[];let refGroup=null;
     for(const [key,label] of fields){
      if(r.section_key==='references' && /^ref[12]_/.test(key)){
@@ -89,24 +89,7 @@ export async function mountNurseCorrections({db,nurse,status}){
      }
      const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=/^ref[12]_(from|until)$/.test(key)?'month':(key.includes('email')?'email':'text');input.name=key;
      const val=(state?.drafts?.[r.section_key]||{})[key] ?? (state?.answers||{})[key] ?? '';
-     input.value=Array.isArray(val)?val.join(', '):String(val);
-     if(r.section_key==='availability' && ['days','radius','transport'].includes(key)){
-       input.type='hidden';wrap.append(input);
-       if(key==='days'||key==='transport'){
-         const options=key==='days'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Car','Motorcycle','Public transport','Cycling','Walking','Other'];
-         const choices=make('div','tc-choice-row');
-         const selected=()=>input.value.split(',').map(x=>x.trim()).filter(Boolean);
-         const update=()=>{choices.querySelectorAll('button').forEach(btn=>{const on=selected().includes(btn.dataset.choice);btn.classList.toggle('tc-selected',on);btn.setAttribute('aria-pressed',String(on))})};
-         for(const opt of options){const btn=make('button','tc-choice',opt);btn.type='button';btn.dataset.choice=opt;btn.addEventListener('click',()=>{const v=new Set(selected());v.has(opt)?v.delete(opt):v.add(opt);input.value=[...v].join(', ');update()});choices.append(btn)}
-         wrap.append(choices);update();
-       }else{
-         const range=make('input','tc-radius');range.type='range';range.min='0';range.max='60';range.step='5';range.value=String(Math.max(0,Math.min(60,parseInt(input.value,10)||0)));
-         const readout=make('output','tc-radius-readout');const set=()=>{input.value=range.value==='60'?'60+':range.value;readout.textContent=input.value+' miles'};
-         range.addEventListener('input',set);set();wrap.append(range,readout);
-         const ticks=make('div','tc-radius-ticks');for(let n=0;n<=60;n+=5)ticks.append(make('span','',n===60?'60+':String(n)));wrap.append(ticks);
-       }
-     }else wrap.append(input);
-     (refGroup||form).append(wrap);inputs.push([key,input]);}
+     const saved=Array.isArray(val)?val.join(', '):String(val);input.value=input.type==='month'?(saved.match(/^\d{4}-\d{2}/)?.[0]||''):saved;wrap.append(input);(refGroup||form).append(wrap);inputs.push([key,input]);}
     const save=make('button','tc-save','Save progress');save.type='submit';form.append(save); const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
     const result=make('p','tc-message','');form.append(result);
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
@@ -118,23 +101,13 @@ export async function mountNurseCorrections({db,nurse,status}){
     send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
     card.append(form);forms.push(form);
    }
-   root.append(card);if(r.status!=='accepted')card.append(await sectionThread(db,nurse,r.section_key,false));
+   root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));
   }
   if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}
 }
 export async function enhanceNurseTracker({db,nurse,status}){
  const card=document.querySelector('.ts-track-card');if(!card)return;
- // Remove duplicate legacy feedback and redundant next-steps blocks by heading, without removing the tracker itself.
- for(const heading of [...card.querySelectorAll('h2,h3,h4,strong')]){
-  const t=(heading.textContent||'').trim().toLowerCase();
-  if(t==='previous review comments'||t==='what happens next?'||t==='what happens next'){
-   const section=heading.closest('.ts-track-history,.ts-track-comments,.ts-track-next,section,article')||heading.parentElement;
-   if(section && section!==card)section.remove();
-  }
- }
- card.querySelectorAll('.ts-track-previous-comments,.ts-track-what-next').forEach(el=>el.remove());
- const hero=card.querySelector('.ts-track-hero p');
- if(hero && status==='changes_required')hero.textContent='Please review the sections below and provide the information requested by ToothScout. You can save progress and submit each section separately. If you have a question, use the correspondence box in the relevant section or email admint@toothscout.com. Once submitted, our team will review your answers and contact you if anything further is required. Please check your portal and email for updates.';
- card.querySelectorAll('.ts-track-dot').forEach((dot,i)=>{dot.classList.remove('tc-round-dot');dot.classList.add('tc-step-square');dot.setAttribute('aria-label','Application stage '+(i+1));});
+ const dots=card.querySelectorAll('.ts-track-dot');dots.forEach(d=>d.classList.add('tc-round-dot'));
+ if(status==='changes_required'){const hero=card.querySelector('.ts-track-hero p');if(hero)hero.textContent='Please read the section feedback below. Your original application is preserved.'}
 }
