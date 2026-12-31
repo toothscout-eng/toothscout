@@ -2,7 +2,7 @@
 const KEYS=['personal','professional','availability','references','documents','payment'];
 const NAMES=['About You','Professional Profile','Availability and Travel','Professional References','Evidence and Documents','Payment Details'];
 const LABEL=Object.fromEntries(KEYS.map((k,i)=>[k,NAMES[i]]));
-const TONES={not_reviewed:'Not reviewed',in_review:'In review',accepted:'Accepted',amend:'Amendments required',rejected:'Rejected',awaiting_nurse:'Awaiting nurse',resubmitted:'Resubmitted, awaiting review'};
+const TONES={not_reviewed:'Not reviewed',in_review:'In review',accepted:'Accepted',amend:'Amendments required from nurse',rejected:'Rejected',awaiting_nurse:'Awaiting nurse response',resubmitted:'Resubmitted, awaiting review'};
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 async function rpc(db,name,args){const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 async function adminRows(db,nurse){const {data,error}=await db.rpc('ts_admin_section_list',{p_nurse:nurse});if(error)throw error;return data||[]}
@@ -23,7 +23,7 @@ export async function mountAdminCorrections({db,nurse,refresh}){
  const aside=document.querySelector('.ts-review-aside');if(aside)aside.remove();
  const old=main.querySelector('.ts-stage-track');if(old)old.remove();
  main.querySelectorAll('.ts-section-feedback').forEach(x=>x.remove());
- const root=make('section','tc-workspace tc-admin');root.append(make('h2','','Section-by-section application review'),make('p','','Record a decision and optional comment in each section. Publish amendments together when ready.'));
+ const root=make('section','tc-workspace tc-admin');root.append(make('h2','','Section-by-section application review'),make('p','','Save each section decision. Requests for further information are published immediately and must be confirmed in the nurse-facing record.'));
  main.prepend(root);
  try{
  const rows=await adminRows(db,nurse),map=new Map(rows.map(r=>[r.section_key,r]));
@@ -40,9 +40,20 @@ export async function mountAdminCorrections({db,nurse,refresh}){
   for(const [v,t] of [['not_reviewed','Not reviewed'],['in_review','In review'],['accepted','Accepted'],['amend','Amendments required from nurse'],['rejected','Rejected']]){const o=make('option','',t);o.value=v;select.append(o)}
   select.value=['awaiting_nurse','resubmitted'].includes(r.status)?'in_review':r.status;
   label.append(select);
-  const commentLabel=make('label','','Comments for this section');const textarea=make('textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value=r.status==='resubmitted'?'':(r.comment||'');commentLabel.append(textarea);
+  const commentLabel=make('label','','Comments for this section');const textarea=make('textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value='';commentLabel.append(textarea);
   const save=make('button','tc-button','Save section decision');save.type='button';
-  save.onclick=async()=>{save.disabled=true;try{await rpc(db,'ts_admin_section_decide',{p_nurse:nurse,p_section:key,p_status:select.value,p_comment:textarea.value.trim()||null});if(select.value==='amend'){await rpc(db,'ts_admin_publish_section_amendments',{p_nurse:nurse});}setNotice(LABEL[key]+(select.value==='amend'?' amendment saved and published.':' decision saved.'));await refresh()}catch(e){setNotice(e.message,true)}finally{save.disabled=false}};
+  save.onclick=async()=>{save.disabled=true;try{
+   const requested=select.value==='amend';const body=textarea.value.trim();
+   if(requested&&!body)throw Error('Enter specific instructions for the nurse before requesting amendments.');
+   await rpc(db,'ts_admin_section_decide',{p_nurse:nurse,p_section:key,p_status:select.value,p_comment:body||null});
+   if(requested){
+    await rpc(db,'ts_admin_publish_section_amendments',{p_nurse:nurse});
+    const fresh=await adminRows(db,nurse);const actual=fresh.find(x=>x.section_key===key);
+    if(actual?.status!=='awaiting_nurse')throw Error('Decision saved, but the nurse section was NOT reopened. Current status: '+(actual?.status||'missing')+'. Do not tell the nurse to respond yet. Check the publication RPC.');
+    setNotice(LABEL[key]+' reopened for nurse corrections. Verify nurse login to confirm visibility.');
+   }else setNotice(LABEL[key]+' decision saved.');
+   textarea.value='';await refresh();
+  }catch(e){setNotice('Review action incomplete: '+e.message,true)}finally{save.disabled=false}};
   controls.append(label,commentLabel,save);section.querySelector('.ts-review-body')?.append(controls);section.querySelector('.ts-review-body')?.append(await sectionThread(db,nurse,key,true));
  }
  const actions=make('div','tc-final-actions');
@@ -77,23 +88,32 @@ export async function mountNurseCorrections({db,nurse,status}){
    if(r.comment)card.append(make('p','tc-instruction',r.comment));
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
-    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue}
+    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);if(r.status!=='accepted')card.append(await sectionThread(db,nurse,r.section_key,false));continue}
     const form=make('form','tc-edit-form');const inputs=[];
     for(const [key,label] of fields){const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=key.includes('email')?'email':'text';input.name=key;
      const val=(state?.drafts?.[r.section_key]||{})[key] ?? (state?.answers||{})[key] ?? '';
-     input.value=Array.isArray(val)?val.join(', '):String(val);wrap.append(input);form.append(wrap);inputs.push([key,input]);}
+     input.value=Array.isArray(val)?val.join(', '):String(val);
+     if(r.section_key==='availability' && ['days','transport','radius'].includes(key)){
+      input.type='hidden';wrap.append(input);
+      if(key==='days'||key==='transport'){
+       const options=key==='days'?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday']:['Car','Motorcycle','Public transport','Cycling','Walking','Other'];
+       const choices=make('div','tc-choice-row');const current=()=>input.value.split(',').map(x=>x.trim()).filter(Boolean);
+       const sync=()=>{for(const b of choices.querySelectorAll('button')){const active=current().includes(b.dataset.value);b.setAttribute('aria-pressed',String(active));b.classList.toggle('tc-selected',active)}};
+       for(const option of options){const b=make('button','tc-choice',option);b.type='button';b.dataset.value=option;b.onclick=()=>{const v=new Set(current());v.has(option)?v.delete(option):v.add(option);input.value=[...v].join(', ');sync()};choices.append(b)}wrap.append(choices);sync();
+      }else{const range=make('input','tc-radius');range.type='range';range.min='0';range.max='65';range.step='5';range.value=String(Math.max(0,Math.min(65,parseInt(input.value,10)||0)));const output=make('output','tc-radius-value');const update=()=>{input.value=range.value==='65'?'60+':range.value;output.textContent=input.value+' miles'};range.addEventListener('input',update);update();wrap.append(range,output)}
+     }else wrap.append(input);form.append(wrap);inputs.push([key,input]);}
     const save=make('button','tc-save','Save progress');save.type='submit';form.append(save); const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
     const result=make('p','tc-message','');form.append(result);
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
       const patch={};for(const [key,input] of inputs){const v=input.value.trim();if(v){patch[key]=['days','transport'].includes(key)?v.split(',').map(x=>x.trim()).filter(Boolean):v;}}
       if(!Object.keys(patch).length)throw new Error('Enter at least one answer');
-      await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Saved securely. You can now submit all requested sections.';
+      await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Progress saved. Submit this section whenever you are ready.';
       form.dataset.saved='yes';
      }catch(e){result.textContent='Not saved: '+e.message;}finally{save.disabled=false;}});
     send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
     card.append(form);forms.push(form);
    }
-   root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));
+   root.append(card);if(r.status!=='accepted')card.append(await sectionThread(db,nurse,r.section_key,false));
   }
   if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}
@@ -101,5 +121,5 @@ export async function mountNurseCorrections({db,nurse,status}){
 export async function enhanceNurseTracker({db,nurse,status}){
  const card=document.querySelector('.ts-track-card');if(!card)return;
  const dots=card.querySelectorAll('.ts-track-dot');dots.forEach(d=>d.classList.add('tc-round-dot'));
- if(status==='changes_required'){const hero=card.querySelector('.ts-track-hero p');if(hero)hero.textContent='Please read the section feedback below. Your original application is preserved.'}
+ if(status==='changes_required'){const hero=card.querySelector('.ts-track-hero p');if(hero)hero.textContent='Please complete the sections below that need further information. Submit each section when ready. Questions? Email admint@toothscout.com or use the section correspondence box. ToothScout will review your responses and contact you if anything further is needed. Check your portal and email for updates.'}
 }
