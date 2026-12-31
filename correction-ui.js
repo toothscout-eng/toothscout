@@ -59,7 +59,10 @@ const EDIT_FIELDS={
  personal:[['first_name','First name'],['last_name','Last name'],['email','Email'],['phone','Telephone'],['address_line1','Address line 1'],['address_line2','Address line 2'],['address_town','Town or city'],['address_county','County'],['postcode','Postcode']],
  professional:[['gdc','GDC number'],['experience','Years of experience'],['software','Software'],['specialisms','Specialisms'],['reception_willing','Reception duties']],
  availability:[['days','Working days (comma separated)'],['radius','Travel radius (miles)'],['transport','Transport (comma separated)']],
- references:[['ref1_name','Reference 1 name'],['ref1_email','Reference 1 email'],['ref1_phone','Reference 1 phone'],['ref1_practice','Reference 1 practice'],['ref1_location','Reference 1 location'],['ref2_name','Reference 2 name'],['ref2_email','Reference 2 email'],['ref2_phone','Reference 2 phone'],['ref2_practice','Reference 2 practice'],['ref2_location','Reference 2 location']]
+ references:[
+ ['ref1_practice','Dental practice or organisation'],['ref1_location','Practice location'],['ref1_nurse_role','Your position at this practice'],['ref1_name','Referee full name'],['ref1_role','Referee position / job title'],['ref1_email','Referee email'],['ref1_phone','Referee telephone'],['ref1_from','Employment start date'],['ref1_until','Employment end date'],
+ ['ref2_practice','Dental practice or organisation'],['ref2_location','Practice location'],['ref2_nurse_role','Your position at this practice'],['ref2_name','Referee full name'],['ref2_role','Referee position / job title'],['ref2_email','Referee email'],['ref2_phone','Referee telephone'],['ref2_from','Employment start date'],['ref2_until','Employment end date']]
+
 };
 export async function mountNurseCorrections({db,nurse,status}){
  const panel=document.querySelector('#panel');if(!panel)return;
@@ -78,10 +81,15 @@ export async function mountNurseCorrections({db,nurse,status}){
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
     if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue}
-    const form=make('form','tc-edit-form');const inputs=[];
-    for(const [key,label] of fields){const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=key.includes('email')?'email':'text';input.name=key;
+    const form=make('form','tc-edit-form');const inputs=[];let refGroup=null;
+    for(const [key,label] of fields){
+     if(r.section_key==='references' && /^ref[12]_/.test(key)){
+      const number=key.slice(3,4);
+      if(!refGroup || refGroup.dataset.reference!==number){refGroup=make('fieldset','tc-ref-card');refGroup.dataset.reference=number;refGroup.append(make('legend','','Professional Reference '+number));form.append(refGroup)}
+     }
+     const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=key.includes('email')?'email':'text';input.name=key;
      const val=(state?.drafts?.[r.section_key]||{})[key] ?? (state?.answers||{})[key] ?? '';
-     input.value=Array.isArray(val)?val.join(', '):String(val);wrap.append(input);form.append(wrap);inputs.push([key,input]);}
+     input.value=Array.isArray(val)?val.join(', '):String(val);wrap.append(input);(refGroup||form).append(wrap);inputs.push([key,input]);}
     const save=make('button','tc-save','Save progress');save.type='submit';form.append(save); const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
     const result=make('p','tc-message','');form.append(result);
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
