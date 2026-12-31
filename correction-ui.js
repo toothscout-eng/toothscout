@@ -77,7 +77,7 @@ export async function mountNurseCorrections({db,nurse,status}){
   const forms=[];
   for(const r of rows){
    const card=make('article','tc-item');card.append(make('span','tc-light tc-'+r.status,TONES[r.status]||r.status),make('h3','',LABEL[r.section_key]||r.section_key));
-   if(r.comment)card.append(make('p','tc-instruction',r.comment));
+   if(r.comment && r.status==='awaiting_nurse')card.append(make('p','tc-instruction',r.comment));
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
     if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue}
