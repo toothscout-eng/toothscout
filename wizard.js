@@ -21,6 +21,18 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     }
   }, window.TS_WIZARD_CONFIG || {});
   const TITLES = ['About You', 'Professional Profile', 'Availability and Travel', 'Documents and Professional References', 'Payment Details', 'Review and Submit'];
+  const SECTION_KEYS = ['personal','professional','availability','documents','payment'];
+  const SECTION_NAMES = Object.fromEntries(SECTION_KEYS.map((key,i)=>[key,TITLES[i]]));
+  const allowedStep = index => index===5 || state.correctionSections.includes(SECTION_KEYS[index]);
+  function enterCorrections(index) {
+    if(!allowedStep(index)) return;
+    state.correctionMode=true; state.submitted=false; state.step=index;
+    render(); window.scrollTo({top:0,behavior:'smooth'});
+  }
+  async function resubmitCorrections() {
+    if(!state.correctionMode) return;
+    await submit();
+  }
   const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
