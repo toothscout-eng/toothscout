@@ -1106,6 +1106,12 @@ if (step === 5) {
         });
         card.append(action);
       }
+      if(more){
+        const history=el('div','ts-correction-history');
+        history.append(el('h3','','Previous review comments'));
+        (state.reviewHistory||[]).forEach(h=>{const row=el('div','ts-correction-row');row.append(el('strong','',SECTION_NAMES[h.section_key]||h.section_key),el('p','',h.comment_text));history.append(row)});
+        if((state.reviewHistory||[]).length)card.append(history);
+      }
       info.append(el('small','','Your application status is loaded from ToothScout each time you sign in.'));
       card.append(info);panel.append(card); }
   function render() {
@@ -1295,6 +1301,8 @@ if (step === 5) {
       state.status=readStatus(result);
       const statusRow=Array.isArray(result)?result[0]:result;
       state.reviewNote=String(statusRow?.review_note||'');
+      const historyResult=await state.client.from('ts_application_review_history').select('section_key,comment_text,created_at').eq('nurse_id',state.user.id).eq('visibility','nurse').order('created_at',{ascending:false}).limit(30);
+      state.reviewHistory=historyResult.error?[]:historyResult.data||[];
       state.correctionSections=Array.isArray(statusRow?.changes_sections)?statusRow.changes_sections:[];
       if(['changes_required','more_information_required'].includes(state.status)){
         try{await refreshEvidence();}catch(e){err('Could not load requested evidence',e);}
