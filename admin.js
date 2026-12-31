@@ -100,7 +100,7 @@ function generic(name){const t=tables[name],rows=data(t);const statuses={Booking
     const note=field?.value.trim()||'';
     if(status==='rejected'&&!note)throw Error('Explain why the nurse must resubmit this document.');
     const {error}=await db.rpc('ts_admin_evidence_review',{p_evidence:id,p_status:status,p_note:note||null});
-    if(error)throw error;await load();
+    if(error)throw error;notify(status==='verified'?'Document accepted and saved.':'Document rejected and saved. Check nurse replacement access.');await load();
   }
   async function uploadEvidence(form){
     const f=new FormData(form),file=f.get('file'),nurse=f.get('nurse_id'),kind=f.get('kind');
@@ -141,7 +141,7 @@ function generic(name){const t=tables[name],rows=data(t);const statuses={Booking
         const keys=['practice','location','nurse_role','name','role','email','phone','from','until'];
         return `<div class="ts-reference"><h4>Reference ${n}</h4><dl class="ts-fields">${keys.map(k=>field(k.replaceAll('_',' '),'ref'+n+'_'+k)).join('')}</dl></div>`;
       }).join('');
-      const documentRows=evidence.map(e=>`<div class="ts-document"><div class="ts-document-head"><div><strong>${esc(evidenceKinds[e.kind]||e.kind)}</strong><small>${esc(e.original_name||'Document')} · ${esc(e.uploaded_at?new Date(e.uploaded_at).toLocaleDateString('en-GB'):'Date not recorded')}</small></div><span class="ts-state">${esc(e.status||'pending')}</span></div><div class="ts-document-actions"><button type="button" data-evidence-open="${esc(e.id)}">View document ↗</button><label class="ts-checkline"><input type="checkbox" data-pack-doc="${esc(e.id)}"> Select for replacement request</label></div><label class="ts-comment">Administrator comment (optional)<textarea data-pack-comment="${esc(e.id)}" placeholder="For example, the image is blurred or the PDF cannot be opened.">${esc(e.review_note||'')}</textarea></label><small>Individual replacement requests will become active after the correction workflow is connected. Selecting one currently blocks sending.</small></div>`).join('');
+      const documentRows=evidence.map(e=>`<div class="ts-document"><div class="ts-document-head"><div><strong>${esc(evidenceKinds[e.kind]||e.kind)}</strong><small>${esc(e.original_name||'Document')} · ${esc(e.uploaded_at?new Date(e.uploaded_at).toLocaleDateString('en-GB'):'Date not recorded')}</small></div><span class="ts-state">${esc(e.status||'pending')}</span></div><div class="ts-document-actions"><button type="button" data-evidence-open="${esc(e.id)}">View document ↗</button><button type="button" data-evidence-review="verified" data-id="${esc(e.id)}" ${e.status==='verified'?'disabled':''}>${e.status==='verified'?'Accepted ✓':'Accept document'}</button><button type="button" data-evidence-review="rejected" data-id="${esc(e.id)}" ${e.status==='rejected'?'disabled':''}>${e.status==='rejected'?'Rejected':'Reject / request replacement'}</button></div><label class="ts-comment">Administrator comment (optional)<textarea data-evidence-note="${esc(e.id)}" placeholder="For example, the image is blurred or the PDF cannot be opened.">${esc(e.review_note||'')}</textarea></label><small>Accept or reject this evidence using the controls above. Rejection requires a comment; replacement access for the nurse must be verified separately.</small></div>`).join('');
       const pending=evidence.filter(e=>!['verified','rejected'].includes(e.status)).length;
       const reviews=section('01 · Personal details',`<dl class="ts-fields">${[['First name','first_name'],['Last name','last_name'],['Email','email'],['Telephone','phone'],['Address line 1','address_line1'],['Address line 2','address_line2'],['Town or city','address_town'],['County','address_county'],['Postcode','postcode']].map(([l,k])=>field(l,k)).join('')}</dl>`,true)
       +section('02 · Professional profile',`<dl class="ts-fields">${[['GDC registration','gdc'],['Years of experience','experience'],['Software','software'],['Specialisms','specialisms'],['Reception preference','reception_willing']].map(([l,k])=>field(l,k)).join('')}</dl>`)
@@ -155,7 +155,7 @@ function generic(name){const t=tables[name],rows=data(t);const statuses={Booking
     if(!packNurse)throw Error('Select an application');
     const note=document.getElementById('ts-pack-note')?.value.trim()||'';
     const sections=[...document.querySelectorAll('[data-pack-section]:checked')].map(x=>x.dataset.packSection);
-    const docs=[...document.querySelectorAll('[data-pack-doc]:checked')].map(x=>x.dataset.packDoc);
+    const docs=[];
     // Existing function accepts section labels only. Document-specific requests need a guarded server migration.
     if(docs.length)throw Error('Individual document correction requests require the secure database migration before use. No request was sent.');
     if(action==='request_changes'&&(!note||!sections.length))throw Error('Provide an explanation and select at least one section.');
