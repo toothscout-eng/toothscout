@@ -2,7 +2,7 @@
 const KEYS=['personal','professional','availability','references','documents','payment'];
 const NAMES=['About You','Professional Profile','Availability and Travel','Professional References','Evidence and Documents','Payment Details'];
 const LABEL=Object.fromEntries(KEYS.map((k,i)=>[k,NAMES[i]]));
-const TONES={not_reviewed:'Not reviewed',in_review:'In review',accepted:'Accepted',amend:'Amendments required',rejected:'Rejected',awaiting_nurse:'Awaiting nurse',resubmitted:'Resubmitted'};
+const TONES={not_reviewed:'Not reviewed',in_review:'In review',accepted:'Accepted',amend:'Amendments required',rejected:'Rejected',awaiting_nurse:'Awaiting nurse',resubmitted:'Resubmitted, awaiting review'};
 const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 async function rpc(db,name,args){const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 async function adminRows(db,nurse){const {data,error}=await db.rpc('ts_admin_section_list',{p_nurse:nurse});if(error)throw error;return data||[]}
@@ -71,7 +71,7 @@ export async function mountNurseCorrections({db,nurse,status}){
     for(const [key,label] of fields){const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=key.includes('email')?'email':'text';input.name=key;
      const val=(state?.drafts?.[r.section_key]||{})[key] ?? (state?.answers||{})[key] ?? '';
      input.value=Array.isArray(val)?val.join(', '):String(val);wrap.append(input);form.append(wrap);inputs.push([key,input]);}
-    const save=make('button','tc-save','Save section changes');save.type='submit';form.append(save);
+    const save=make('button','tc-save','Save progress');save.type='submit';form.append(save); const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
     const result=make('p','tc-message','');form.append(result);
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
       const patch={};for(const [key,input] of inputs){const v=input.value.trim();if(v){patch[key]=['days','transport'].includes(key)?v.split(',').map(x=>x.trim()).filter(Boolean):v;}}
@@ -79,16 +79,12 @@ export async function mountNurseCorrections({db,nurse,status}){
       await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Saved securely. You can now submit all requested sections.';
       form.dataset.saved='yes';
      }catch(e){result.textContent='Not saved: '+e.message;}finally{save.disabled=false;}});
+    send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
     card.append(form);forms.push(form);
    }
    root.append(card);
   }
-  if(open.length){const submit=make('button','tc-submit','Submit all corrections to ToothScout');submit.type='button';root.append(submit);
-   submit.onclick=async()=>{if(!confirm('Submit all requested corrections for ToothScout review?'))return;submit.disabled=true;notice.textContent='Submitting...';try{
-    const count=await rpc(db,'ts_nurse_correction_submit',{});notice.textContent=count+' corrected sections submitted. ToothScout will review your updated information.';submit.remove();
-    root.querySelectorAll('.tc-edit-form').forEach(x=>x.remove());
-   }catch(e){notice.textContent='Submission not completed: '+e.message;submit.disabled=false;}};
-  }
+  if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}
 }
 export async function enhanceNurseTracker({db,nurse,status}){
