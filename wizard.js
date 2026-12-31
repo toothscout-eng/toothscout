@@ -24,7 +24,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
-  const state = { step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
+  const state = { reviewNote: '', correctionSections: [], step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const el = (tag, className, text) => { const x = document.createElement(tag); if(className) x.className = className; if(text !== undefined) x.textContent = text; return x; };
   const text = value => String(value ?? '').trim();
@@ -1268,6 +1268,12 @@ if (step === 5) {
       if(profileResult.data.review === 'approved') {location.replace(CONFIG.approvedPage);return;}
       const result=await rpc('load');
       state.status=readStatus(result);
+      const statusRow=Array.isArray(result)?result[0]:result;
+      state.reviewNote=String(statusRow?.review_note||'');
+      state.correctionSections=Array.isArray(statusRow?.changes_sections)?statusRow.changes_sections:[];
+      if(['changes_required','more_information_required'].includes(state.status)){
+        try{await refreshEvidence();}catch(e){err('Could not load requested evidence',e);}
+      }
       if(['submitted','under_review','under review','pending_review','in_review','rejected','changes_required','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=await loadSavedAnswers();
               state.step = initialStep();
