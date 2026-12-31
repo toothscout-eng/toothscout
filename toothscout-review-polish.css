@@ -1,0 +1,24 @@
+/* Add AFTER the existing ToothScout styles. Non-destructive visual refinements. */
+.tc-section-controls,.ts-section-controls{display:grid!important;grid-template-columns:1fr!important;gap:14px!important;background:#f2f9fa!important;border:1px solid #c8e3e7!important;border-radius:14px!important;padding:20px!important;margin:18px 0!important;box-sizing:border-box!important}
+.tc-section-controls label,.ts-section-controls label{display:block!important;width:100%!important;color:#07354a!important;font-size:13px!important;font-weight:700!important}
+.tc-section-controls select,.tc-section-controls textarea,.ts-section-controls select,.ts-section-controls textarea{display:block!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;margin-top:8px!important;border:1px solid #9fc9d0!important;border-radius:9px!important;background:#fff!important;color:#07354a!important;padding:12px!important;font:inherit!important}
+.tc-section-controls textarea,.ts-section-controls textarea{min-height:105px!important;resize:vertical!important}
+.tc-section-controls button,.ts-section-controls button,.tc-thread button{appearance:none;border:0!important;border-radius:10px!important;background:#00a99d!important;color:#053542!important;padding:12px 18px!important;min-height:42px!important;font-weight:800!important;cursor:pointer!important;width:max-content!important;max-width:100%!important}
+.tc-section-controls button:hover,.ts-section-controls button:hover,.tc-thread button:hover{filter:brightness(.95)}
+.tc-thread{padding:20px!important;background:#fff!important;border:1px solid #d2e7e9!important;border-radius:14px!important;margin:16px 0!important}
+.tc-thread textarea{display:block!important;box-sizing:border-box!important;width:100%!important;min-height:85px!important;padding:12px!important;border-radius:10px!important;border:1px solid #9fc9d0!important;margin:12px 0!important}
+.tc-thread-item{border-radius:12px!important;padding:15px!important;margin:12px 0!important;line-height:1.5!important}
+.tc-thread-item strong{display:block!important;margin-bottom:5px!important}
+.tc-thread-item small{display:block!important;font-size:12px!important;opacity:.7!important}
+.tc-thread-item p{white-space:pre-wrap;overflow-wrap:anywhere}
+.tc-instruction[hidden]{display:none!important}
+.ts-live-badge{display:inline-flex!important;align-items:center!important;gap:7px!important;border-radius:100px!important;padding:8px 12px!important;font-weight:800!important;font-size:12px!important;white-space:normal!important;border:1px solid currentColor!important;transition:background-color .7s,color .7s!important}
+.ts-live-badge::before{content:'';width:7px;height:7px;flex:0 0 7px;background:currentColor;border-radius:50%}
+.ts-live-returned{--ts-a:#dff1ff;--ts-b:#c9f5ee;--ts-c:#155f96;color:var(--ts-c)!important;background:var(--ts-a)!important}
+.ts-live-waiting{--ts-a:#fff1ce;--ts-b:#d5f7ed;--ts-c:#815400;color:var(--ts-c)!important;background:var(--ts-a)!important}
+.ts-live-new{--ts-a:#ffe4f0;--ts-b:#d5f7ed;--ts-c:#9b386c;color:var(--ts-c)!important;background:var(--ts-a)!important}
+.ts-live-review{--ts-a:#eee5ff;--ts-b:#d5f7ed;--ts-c:#6947a1;color:var(--ts-c)!important;background:var(--ts-a)!important}
+.ts-live-rejected{--ts-a:#ffe0e0;--ts-b:#d5f7ed;--ts-c:#a72b2b;color:var(--ts-c)!important;background:var(--ts-a)!important}
+.ts-live-approved{color:#176344!important;background:#ddf8e9!important}
+@media(prefers-reduced-motion:no-preference){.ts-live-badge:not(.ts-live-approved){animation:ts-live-pulse 2.5s ease-in-out infinite}@keyframes ts-live-pulse{0%,100%{background:var(--ts-a)}50%{background:var(--ts-b)}}}
+@media(max-width:540px){.tc-section-controls,.ts-section-controls{padding:14px!important}.tc-thread{padding:14px!important}}
