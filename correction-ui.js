@@ -87,9 +87,9 @@ export async function mountNurseCorrections({db,nurse,status}){
       const number=key.slice(3,4);
       if(!refGroup || refGroup.dataset.reference!==number){refGroup=make('fieldset','tc-ref-card');refGroup.dataset.reference=number;refGroup.append(make('legend','','Professional Reference '+number));form.append(refGroup)}
      }
-     const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=key.includes('email')?'email':'text';input.name=key;
+     const wrap=make('label','tc-field');wrap.append(make('span','',label));const input=make('input','tc-input');input.type=/^ref[12]_(from|until)$/.test(key)?'month':(key.includes('email')?'email':'text');input.name=key;
      const val=(state?.drafts?.[r.section_key]||{})[key] ?? (state?.answers||{})[key] ?? '';
-     input.value=Array.isArray(val)?val.join(', '):String(val);wrap.append(input);(refGroup||form).append(wrap);inputs.push([key,input]);}
+     const saved=Array.isArray(val)?val.join(', '):String(val);input.value=input.type==='month'?(saved.match(/^\d{4}-\d{2}/)?.[0]||''):saved;wrap.append(input);(refGroup||form).append(wrap);inputs.push([key,input]);}
     const save=make('button','tc-save','Save progress');save.type='submit';form.append(save); const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
     const result=make('p','tc-message','');form.append(result);
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
