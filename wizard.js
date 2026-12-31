@@ -1,4 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { mountNurseCorrections, enhanceNurseTracker } from './correction-ui.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 /* ToothScout nurse onboarding - reconstructed complete wizard.js
  * IMPORTANT: RPC argument names and database return shapes must be verified
@@ -1072,7 +1073,7 @@ if (step === 5) {
     const more = ['changes_required','more_information_required'].includes(status);
     const reviewing = ['under_review','under review','pending_review','in_review'].includes(status);
     const rejected = status === 'rejected';
-    const title = more ? 'Your action is needed'  : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
+    const title = status==='approved' ? 'Welcome to ToothScout' : more ? 'Your action is needed'  : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
     hero.append(el('h2','',title));
     hero.append(el('p','',more ? 'Our review team has requested specific updates. See the instructions below and edit only the highlighted sections.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
     card.append(hero);
@@ -1083,7 +1084,7 @@ if (step === 5) {
       ['Review in progress',more?'ToothScout has completed the initial review and requested corrections.':'Our team is checking your documents and professional details.'],
       [more?'More information requested':rejected?'Decision communicated':'Decision and approval',more?'Please complete the requested changes and resubmit.':'We will contact you when a decision is recorded.']
     ];
-    const current=more||rejected?3:reviewing?2:1;
+    const current=status==='approved'?4:more||rejected?3:reviewing?2:1;
     stageData.forEach(([heading,description],i)=>{
       const li=el('li',i<current?'done':i===current?'current':'');
       const dot=el('span','ts-track-dot',i<current?'✓':String(i+1));
@@ -1093,7 +1094,7 @@ if (step === 5) {
     const info=el('div','ts-track-info');
     info.append(el('strong','','What happens next?'));
     info.append(el('p','',more ? 'We will explain which information needs updating. Do not start a new application.' : 'We will email you once your application is approved, or contact you if we need more information. You cannot accept shifts until approved.'));
-      if(more){
+      if(more && state.correctionMode){
         const action=el('section','ts-correction-card');
         action.append(el('h3','','Changes requested by ToothScout'));
         action.append(el('p','ts-correction-note',state.reviewNote||'Please review the selected sections and confirm the information requested.'));
@@ -1115,11 +1116,16 @@ if (step === 5) {
       info.append(el('small','','Your application status is loaded from ToothScout each time you sign in.'));
       card.append(info);panel.append(card); }
   function render() {
+    document.body.classList.toggle('ts-submitted-view',state.submitted);
     const panel = $('#panel');
     if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
     panel.replaceChildren();
     if(state.submitted) {
       renderApplicationTracker(panel);
+      if(state.user) {
+        mountNurseCorrections({db:state.client,nurse:state.user.id,status:state.status});
+        enhanceNurseTracker({db:state.client,nurse:state.user.id,status:state.status});
+      }
     } else {
       const p=el('div','wizard-panel'); const f=el('div','fields');
       panel.append(el('h2','',TITLES[state.step]),p,f);
@@ -1307,7 +1313,7 @@ if (step === 5) {
       if(['changes_required','more_information_required'].includes(state.status)){
         try{await refreshEvidence();}catch(e){err('Could not load requested evidence',e);}
       }
-      if(['submitted','under_review','under review','pending_review','in_review','rejected','changes_required','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
+      if(['submitted','under_review','under review','pending_review','in_review','rejected','approved','changes_required','more_information_required'].includes(state.status)) {state.submitted=true;render();return;}
       state.draft=await loadSavedAnswers();
               state.step = initialStep();
       // Prefill identity from authenticated user, but do not count unconfirmed defaults as answers.
