@@ -1084,7 +1084,13 @@ if (step === 5) {
     const refresh=el('button','ts-track-refresh','Check for updates');refresh.type='button';
     refresh.addEventListener('click',async()=>{
       refresh.disabled=true;refresh.textContent='Checking status…';
-      try {const result=await rpc('load');state.status=readStatus(result);if(state.status==='approved'){location.replace(CONFIG.approvedPage);return;}render();}
+      try {const result=await rpc('load');state.status=readStatus(result);
+      const row=Array.isArray(result)?result[0]:result;
+      state.reviewNote=String(row?.review_note||'');
+      state.correctionSections=Array.isArray(row?.changes_sections)?row.changes_sections:[];
+      if(state.status==='approved'){location.replace(CONFIG.approvedPage);return;}
+      if(['changes_required','more_information_required'].includes(state.status))await refreshEvidence();
+      render();}
       catch(e){err('Could not refresh application status',e);refresh.disabled=false;refresh.textContent='Try again';}
     });
     info.append(refresh);card.append(info);panel.append(card);
