@@ -24,7 +24,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
   const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
-  const state = { reviewNote: '', correctionSections: [], step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
+  const state = { correctionMode: false, reviewNote: '', correctionSections: [], step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };
   const $ = (selector, root = document) => root.querySelector(selector);
   const el = (tag, className, text) => { const x = document.createElement(tag); if(className) x.className = className; if(text !== undefined) x.textContent = text; return x; };
   const text = value => String(value ?? '').trim();
@@ -194,7 +194,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
         const row=el('button','step'+(i===state.step?' active':'')+(i<state.step?' done':''),title);
         row.type='button'; row.style.display='block'; row.style.width='100%'; row.style.textAlign='left';
         row.style.cursor='pointer'; row.style.border='0'; row.style.background='transparent';
-        row.disabled=state.busy || state.submitted; row.setAttribute('aria-current',i===state.step?'step':'false');
+        row.disabled=state.busy || state.submitted || (state.correctionMode && i!==5 && !allowedStep(i)); row.setAttribute('aria-current',i===state.step?'step':'false');
         row.addEventListener('click',()=>navigate(i,true));
         steps.append(row);
       });
@@ -1020,7 +1020,7 @@ if (step === 5) {
     if (!button || state.step !== 5) return;
     const ready = Object.values(sectionChecks()).every(Boolean);
     const declared = $('#declaration')?.checked === true;
-    button.disabled = state.busy || state.submitted || !ready || !declared;
+    button.disabled = state.busy || state.submitted || (!state.correctionMode && (!ready || !declared));
     button.setAttribute('aria-disabled', String(button.disabled));
     button.style.opacity = button.disabled ? '0.45' : '1';
     button.style.cursor = button.disabled ? 'not-allowed' : 'pointer';
@@ -1060,16 +1060,16 @@ if (step === 5) {
     const more = ['changes_required','more_information_required'].includes(status);
     const reviewing = ['under_review','under review','pending_review','in_review'].includes(status);
     const rejected = status === 'rejected';
-    const title = more ? 'We need a little more information' : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
+    const title = more ? 'Your action is needed'  : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
     hero.append(el('h2','',title));
-    hero.append(el('p','',more ? 'ToothScout needs some additional information. Please check your email or contact our team for the next steps.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
+    hero.append(el('p','',more ? 'Our review team has requested specific updates. See the instructions below and edit only the highlighted sections.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
     card.append(hero);
     const stages=el('ol','ts-track-stages');
     const stageData=[
-      ['Application received','Your application has been submitted.'],
-      ['Awaiting review','Your application is in our review queue.'],
-      ['Review in progress','Our team checks your documents and professional details.'],
-      [more?'More information requested':rejected?'Decision communicated':'Decision and approval','We will email you if further information is required or when a decision is made.']
+      ['Application received','We have received your application to join the ToothScout community.'],
+      ['Awaiting review','Your application has been received and queued for assessment.'],
+      ['Review in progress',more?'ToothScout has completed the initial review and requested corrections.':'Our team is checking your documents and professional details.'],
+      [more?'More information requested':rejected?'Decision communicated':'Decision and approval',more?'Please complete the requested changes and resubmit.':'We will contact you when a decision is recorded.']
     ];
     const current=more||rejected?3:reviewing?2:1;
     stageData.forEach(([heading,description],i)=>{
@@ -1081,20 +1081,21 @@ if (step === 5) {
     const info=el('div','ts-track-info');
     info.append(el('strong','','What happens next?'));
     info.append(el('p','',more ? 'We will explain which information needs updating. Do not start a new application.' : 'We will email you once your application is approved, or contact you if we need more information. You cannot accept shifts until approved.'));
-    const refresh=el('button','ts-track-refresh','Check for updates');refresh.type='button';
-    refresh.addEventListener('click',async()=>{
-      refresh.disabled=true;refresh.textContent='Checking status…';
-      try {const result=await rpc('load');state.status=readStatus(result);
-      const row=Array.isArray(result)?result[0]:result;
-      state.reviewNote=String(row?.review_note||'');
-      state.correctionSections=Array.isArray(row?.changes_sections)?row.changes_sections:[];
-      if(state.status==='approved'){location.replace(CONFIG.approvedPage);return;}
-      if(['changes_required','more_information_required'].includes(state.status))await refreshEvidence();
-      render();}
-      catch(e){err('Could not refresh application status',e);refresh.disabled=false;refresh.textContent='Try again';}
-    });
-    info.append(refresh);card.append(info);panel.append(card);
-  }
+      if(more){
+        const action=el('section','ts-correction-card');
+        action.append(el('h3','','Changes requested by ToothScout'));
+        action.append(el('p','ts-correction-note',state.reviewNote||'Please review the selected sections and confirm the information requested.'));
+        if(!state.correctionSections.length)action.append(el('p','','No correction sections were returned. Contact ToothScout support.'));
+        state.correctionSections.forEach(key=>{
+          const index=SECTION_KEYS.indexOf(key);
+          const row=el('div','ts-correction-row');row.append(el('strong','',SECTION_NAMES[key]||key));
+          if(index>=0){const btn=el('button','ts-track-refresh','Review and edit');btn.type='button';btn.addEventListener('click',()=>enterCorrections(index));row.append(btn);}
+          action.append(row);
+        });
+        card.append(action);
+      }
+      info.append(el('small','','Your application status is loaded from ToothScout each time you sign in.'));
+      card.append(info);panel.append(card); }
   function render() {
     const panel = $('#panel');
     if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
@@ -1107,8 +1108,8 @@ if (step === 5) {
       renderStep(p,f);
     }
     const back=$('#back'), next=$('#next');
-    if(back) { back.disabled=state.busy || state.step===0 || state.submitted; back.onclick=()=>navigate(state.step-1); }
-    if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?'Submit application':'Save & continue →'; next.onclick=state.step===5?submit:()=>navigate(state.step+1); }
+    if(back) { back.disabled=state.busy || state.step===0 || state.submitted || (state.correctionMode && !allowedStep(state.step-1)); back.onclick=()=>navigate(state.step-1); }
+    if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?(state.correctionMode?'Resubmit corrections':'Submit application'):(state.correctionMode?'Save changes & review →':'Save & continue →'); next.onclick=state.step===5?(state.correctionMode?resubmitCorrections:submit):()=>navigate(state.correctionMode?5:state.step+1); }
     if(state.submitted) {
       if(back) back.style.display='none';
       if(next) next.style.display='none';
@@ -1140,7 +1141,8 @@ if (step === 5) {
       }
     }
     // Backwards navigation is always allowed. Forward navigation requires the current section.
-    if (next > state.step && !sidebar) {
+    if (state.correctionMode && !allowedStep(next)) {toast('Only the requested sections can be edited.');return;}
+      if (next > state.step && !sidebar && !state.correctionMode) {
       if (state.step < 5) {
         const key = ['personal','professional','availability','documents','payment'][state.step];
         if (!sectionChecks()[key]) {
@@ -1168,7 +1170,7 @@ if (step === 5) {
         } catch(e) { err('Unable to verify saved answers', e); return; }
       }
     }
-    if(sidebar && next===5 && !Object.values(sectionChecks()).every(Boolean)) { toast('Complete all onboarding sections before returning to final review.'); return; }
+    if(!state.correctionMode && sidebar && next===5 && !Object.values(sectionChecks()).every(Boolean)) { toast('Complete all onboarding sections before returning to final review.'); return; }
           state.step=Math.max(0,Math.min(5,next)); syncStepUrl(); render(); window.scrollTo({top:0,behavior:'smooth'});
       } finally { state.navigating = false; }
     }
