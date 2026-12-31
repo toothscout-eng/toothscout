@@ -120,10 +120,17 @@ function generic(name){const t=tables[name],rows=data(t);const statuses={Booking
   const sectionLabels = {personal:'About You',professional:'Professional Profile',availability:'Availability and Travel',documents:'Documents and References',payment:'Payment Details'};
   function applicationQueue(){
     const rows=data('ts_nurse_onboarding').slice().sort((a,b)=>String(b.submitted_at||b.updated_at||'').localeCompare(String(a.submitted_at||a.updated_at||'')));
-    return `<div class="ops-card"><h2>Nurse application packs (${rows.length})</h2><p>Open one complete application for review. Evidence and references stay with the applicant.</p>${rows.map(r=>{
-      const p=data('ts_profiles').find(x=>x.id===r.nurse_id)||{};
-      return `<div class="ops-record"><strong>${esc(p.full_name||r.nurse_id)}</strong><p>Status: ${esc(r.state)} · Submitted: ${esc(r.submitted_at||'Not submitted')}</p><button type="button" data-pack="${esc(r.nurse_id)}">Open application pack</button></div>`;
-    }).join('')||empty()}</div>`;
+    const labels={submitted:'Awaiting review',under_review:'Review in progress',changes_required:'Action required',approved:'Approved',rejected:'Rejected'};
+    const palette=['#087e8b','#6d55a1','#b15d38','#247b60','#a34778','#4265aa','#997020','#497b84'];
+    const hue=id=>{let h=2166136261;for(const c of String(id)){h=Math.imul(h^c.charCodeAt(0),16777619)}return palette[(h>>>0)%palette.length]};
+    const cards=rows.map(r=>{const profile=data('ts_profiles').find(x=>x.id===r.nurse_id)||{};
+      const name=profile.full_name||r.nurse_id;const initials=String(name).split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
+      const docs=data('ts_nurse_evidence').filter(x=>x.nurse_id===r.nurse_id);
+      const verified=docs.filter(x=>x.status==='verified').length;
+      const date=r.submitted_at?new Date(r.submitted_at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'Not submitted';
+      return `<article class="ts-queue-card" style="--nurse-accent:${hue(r.nurse_id)}"><div class="ts-queue-head"><div class="ts-queue-avatar">${esc(initials)}</div><div><h3>${esc(name)}</h3><span class="ts-queue-ref">Application ${esc(String(r.nurse_id).slice(0,8).toUpperCase())}</span></div><span class="ts-queue-status">${esc(labels[r.state]||r.state)}</span></div><div class="ts-queue-facts"><span>Submitted <strong>${esc(date)}</strong></span><span>Evidence <strong>${docs.length} received</strong></span><span>Verified <strong>${verified}</strong></span></div><button type="button" class="ts-queue-open" data-pack="${esc(r.nurse_id)}">Review application <span aria-hidden="true">→</span></button></article>`;
+    }).join('');
+    return `<section class="ts-queue"><div class="ts-queue-intro"><div><small>TOOTHSCOUT / APPLICATION WORKSPACE</small><h2>Nurse applications</h2><p>Review submissions, evidence and decisions in one place.</p></div><div class="ts-queue-total"><strong>${rows.length}</strong><span>Applications</span></div></div><div class="ts-queue-grid">${cards||'<p>No applications received yet.</p>'}</div></section>`;
   }
     function applicationPack(id){
       const a=data('ts_nurse_onboarding').find(x=>x.nurse_id===id);
@@ -176,13 +183,19 @@ async function packDecision(action){
     const {error}=final
       ? await db.rpc('ts_application_final_decision',{p_nurse:packNurse,p_decision:action,p_note:note||null})
       : await db.rpc('ts_onboarding_admin_decide',{p_nurse_id:packNurse,p_action:action,p_note:note||null,p_sections:sections});
-    if(error)throw error;
+    if(error)throw Error(`Supabase rejected this decision: ${error.message}`);
     await load();
+    notify('Application status saved in Supabase. Check the nurse tracker; email delivery is separate.');
   }
 function render(){const nav=$('nav');nav.innerHTML=modules.map(m=>`<button data-go="${esc(m)}" class="${current===m?'active':''}">${esc(m)}</button>`).join('');$('heading').textContent=current;let html='';if(selectedTask)html=actionDetail(selectedTask.type,selectedTask.id);else if(current==='Overview')html=overview();else if(['Live Operations','Calendar','Directory','System Health'].includes(current))html='<div id="ops-enhancement-root"></div>';else if(current==='Action Centre')html=actions();else if(current==='Nurse Applications')html=packNurse?applicationPack(packNurse):applicationQueue();else if(current==='Dental Nurses')html=profiles('nurse');else if(current==='Dental Practices')html=profiles('practice');else if(current==='Regional Intelligence')html=regional();else if(current==='Evidence Review')html=evidenceReview();else if(current==='Compliance')html=`<div class="ops-card"><h2>Certificate verification</h2><p>${count('ts_compliance_documents',d=>d.status==='pending')} pending submissions.</p><a href="evidence-review.html">Open secure evidence reviewer</a> | <a href="compliance.html">Nurse upload page</a><p>Use the existing verified compliance administration controls for evidence review. This new dashboard does not replace those review permissions.</p></div>`;else if(current==='Shifts')html=`<div class="ops-card"><h2>Shifts</h2>${data('ts_jobs').map(j=>record(Object.entries(j).slice(0,12))).join('')||empty()}</div>`;else if(current==='Matching')html=`<div class="ops-card"><h2>Expressions of interest</h2>${data('ts_applications').map(a=>record(Object.entries(a).slice(0,12))).join('')||empty()}<p>Matching decisions remain in the existing marketplace administration workflow.</p></div>`;else if(tables[current])html=generic(current);else if(current==='Reports & Audit')html=`<div class="ops-card"><h2>Reports</h2><p>Current records: ${data('ts_profiles').length} profiles, ${data('ts_jobs').length} shifts, ${data('ts_ops_bookings').length} bookings.</p><p>Audit history remains in the existing marketplace database; this screen does not yet expose it.</p></div>`;else html=`<div class="ops-card"><h2>${esc(current)}</h2><p>This module needs a separate service or workflow before it can be operated here. No automated email, payments, contract signing or configuration changes are claimed.</p></div>`;$('view').innerHTML=html;if(opsEnhancement)opsEnhancement.render(current);}
 async function change(table,id,values){const {error}=await db.from(table).update(values).eq('id',id);if(error)throw Error(error.message);await load()}
 async function insert(table,values){const {error}=await db.from(table).insert(values);if(error)throw Error(error.message);await load()}
-document.addEventListener('click',async e=>{const pack=e.target.closest('[data-pack],[data-pack-back],[data-pack-action]');if(pack){try{if(pack.dataset.pack){packNurse=pack.dataset.pack;current='Nurse Applications';render()}else if(pack.dataset.packBack){packNurse=null;render()}else if(pack.dataset.packAction){pack.disabled=true;await packDecision(pack.dataset.packAction)}}catch(ex){notify(ex.message,true)}finally{pack.disabled=false}return;}const stage=e.target.closest('[data-stage-action]');
+document.addEventListener('click',async e=>{const pack=e.target.closest('[data-pack],[data-pack-back],[data-pack-action]');if(pack){try{if(pack.dataset.pack){packNurse=pack.dataset.pack;current='Nurse Applications';render()}else if(pack.dataset.packBack){packNurse=null;render()}else if(pack.dataset.packAction){pack.disabled=true;await packDecision(pack.dataset.packAction)}}catch(ex){
+  const message=ex?.message||String(ex);
+  notify(message,true);
+  const panel=document.querySelector('.ts-decision');
+  if(panel){let box=panel.querySelector('#ts-decision-feedback');if(!box){box=document.createElement('p');box.id='ts-decision-feedback';box.setAttribute('role','alert');panel.prepend(box)}box.textContent=message;box.style.cssText='padding:12px;border-radius:8px;background:#fff1ef;color:#8c2525;font-weight:700;overflow-wrap:anywhere';}
+}finally{if(pack.isConnected)pack.disabled=false}return;}const stage=e.target.closest('[data-stage-action]');
  if(stage){
   try{
    const action=stage.dataset.stageAction;
