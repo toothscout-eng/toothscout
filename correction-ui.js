@@ -29,10 +29,10 @@ export async function mountAdminCorrections({db,nurse,refresh}){
   for(const [v,t] of [['not_reviewed','Not reviewed'],['in_review','In review'],['accepted','Accepted'],['amend','Amend, refer to comments'],['rejected','Rejected']]){const o=make('option','',t);o.value=v;select.append(o)}
   select.value=['awaiting_nurse','resubmitted'].includes(r.status)?'in_review':r.status;
   label.append(select);
-  const commentLabel=make('label','','Comments for this section');const textarea=make('textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value=r.comment||'';commentLabel.append(textarea);
+  const commentLabel=make('label','','Comments for this section');const textarea=make('textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value=r.status==='resubmitted'?'':(r.comment||'');commentLabel.append(textarea);
   const save=make('button','tc-button','Save section decision');save.type='button';
   save.onclick=async()=>{save.disabled=true;try{await rpc(db,'ts_admin_section_decide',{p_nurse:nurse,p_section:key,p_status:select.value,p_comment:textarea.value.trim()||null});setNotice(LABEL[key]+' decision saved.');await refresh()}catch(e){setNotice(e.message,true)}finally{save.disabled=false}};
-  controls.append(label,commentLabel,save);section.querySelector('.ts-review-body')?.append(controls);
+  if(r.status==='resubmitted'&&r.comment){controls.append(make('p','tc-previous-feedback','Previous feedback (archived): '+r.comment));}controls.append(label,commentLabel,save);section.querySelector('.ts-review-body')?.append(controls);
  }
  const actions=make('div','tc-final-actions');
  const publish=make('button','tc-button','Send all amendment feedback to nurse');publish.type='button';publish.onclick=async()=>{publish.disabled=true;try{await rpc(db,'ts_admin_publish_section_amendments',{p_nurse:nurse});setNotice('Amendments published and recorded. Check email delivery separately.');await refresh()}catch(e){setNotice(e.message,true)}finally{publish.disabled=false}};
@@ -76,7 +76,7 @@ export async function mountNurseCorrections({db,nurse,status}){
     form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{
       const patch={};for(const [key,input] of inputs){const v=input.value.trim();if(v){patch[key]=['days','transport'].includes(key)?v.split(',').map(x=>x.trim()).filter(Boolean):v;}}
       if(!Object.keys(patch).length)throw new Error('Enter at least one answer');
-      await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Saved securely. You can now submit all requested sections.';
+      await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Progress saved securely. Submit this section when ready.';
       form.dataset.saved='yes';
      }catch(e){result.textContent='Not saved: '+e.message;}finally{save.disabled=false;}});
     send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
