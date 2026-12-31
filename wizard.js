@@ -1121,6 +1121,11 @@ if (step === 5) {
     }
     const back=$('#back'), next=$('#next');
     if(back) { back.disabled=state.busy || state.step===0 || state.submitted || (state.correctionMode && !allowedStep(state.step-1)); back.onclick=()=>navigate(state.step-1); }
+    if(state.correctionMode && state.step!==5) {
+      const finish=el('button','ts-track-refresh','Review and resubmit corrections'); finish.type='button';
+      finish.onclick=async()=>{ if(state.dirty) await saveDraft(); if(state.dirty){toast('Please save changes before continuing.');return;} state.step=5;render(); };
+      panel.append(finish);
+    }
     if(next) { next.disabled=state.busy || state.submitted; next.textContent=state.step===5?(state.correctionMode?'Resubmit corrections':'Submit application'):(state.correctionMode?'Save changes & review →':'Save & continue →'); next.onclick=state.step===5?(state.correctionMode?resubmitCorrections:submit):()=>navigate(state.correctionMode?5:state.step+1); }
     if(state.submitted) {
       if(back) back.style.display='none';
@@ -1259,21 +1264,21 @@ if (step === 5) {
   }
   async function submit() {
     if(state.busy||state.submitted) return;
-    if(!Object.values(sectionChecks()).every(Boolean)) { toast('Complete all five onboarding sections before submitting.'); return; }
-    if(!$('#declaration')?.checked) {toast('Please accept the accuracy and reference-contact declaration.');return;}
+    if(!state.correctionMode && !Object.values(sectionChecks()).every(Boolean)) { toast('Complete all five onboarding sections before submitting.'); return; }
+    if(!state.correctionMode && !$('#declaration')?.checked) {toast('Please accept the accuracy and reference-contact declaration.');return;}
     state.busy=true;
     try {
       if(state.dirty || state.savePromise) await saveDraft();
       if(state.dirty) throw new Error('Unsaved answers remain. Submission stopped.');
       await refreshEvidence();
       await refreshBankDetails();
-      if(!Object.values(sectionChecks()).every(Boolean)) { toast('Your application is incomplete. Please complete all five sections.'); return; }
+      if(!state.correctionMode && !Object.values(sectionChecks()).every(Boolean)) { toast('Your application is incomplete. Please complete all five sections.'); return; }
       // A server-side transaction must validate references, evidence, and status.
       // The client cannot make an unverified submission function safe.
       const response=await rpc('submit');
       const resultStatus=readStatus(response);
       if(!['submitted','under_review','under review','pending_review'].includes(resultStatus)) throw new Error('Submission RPC did not return a confirmed submitted status. Check the application in Supabase before retrying.');
-      state.submitted=true; state.status=resultStatus; render(); toast('Application submitted successfully');
+      state.submitted=true; state.correctionMode=false; state.status=resultStatus; render(); toast('Corrections received by ToothScout');
     } catch(e) {err('Submission not confirmed',e);} finally {state.busy=false; render();}
   }
   async function init() {
