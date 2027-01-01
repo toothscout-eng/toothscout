@@ -116,3 +116,24 @@
  @keyframes tsSectionAttention{50%{box-shadow:0 0 0 5px rgba(0,169,156,.14),0 8px 25px rgba(0,169,156,.13)}}
  @keyframes tsSectionBadge{50%{background:#00a99c;color:#fff}}
 }
+
+
+/* ToothScout section-contained review history and conversations */
+.ts-review-history{display:none!important}
+.ts-section-history,.ts-section-conversation,.ts-general-details{margin:18px 0 4px;border:1px solid #cfe3e5;border-radius:13px;background:#f8fcfc;overflow:hidden}
+.ts-section-history>summary,.ts-section-conversation>summary,.ts-general-details>summary{cursor:pointer;list-style:none;padding:15px 18px;color:#0b4554;font-weight:800;font-size:14px}
+.ts-section-history>summary:before,.ts-section-conversation>summary:before,.ts-general-details>summary:before{content:'▸';margin-right:9px;color:#00a99c}
+.ts-section-history[open]>summary:before,.ts-section-conversation[open]>summary:before,.ts-general-details[open]>summary:before{content:'▾'}
+.ts-section-history>p,.ts-section-history .ts-history-entry,.ts-section-conversation .tc-thread,.ts-general-details .ts-general-list{padding:14px 18px;margin:0;border-top:1px solid #e0ebed}
+.ts-section-history .ts-history-entry{background:#fff}.ts-section-history pre{max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.ts-pack-general{border:1px solid #cfe4e5;border-radius:16px;background:#fff;padding:22px;margin:18px 0;max-width:100%;box-sizing:border-box}
+.ts-pack-general h3{margin:0 0 8px;color:#092e43}.ts-pack-general>p{color:#57717e;line-height:1.6}
+.ts-general-details textarea{width:calc(100% - 36px);box-sizing:border-box;display:block;min-height:100px;margin:14px 18px;border:1px solid #b4cfd4;border-radius:10px;padding:13px}
+.ts-general-details button{margin:4px 0 15px 18px;padding:11px 16px;border:0;border-radius:9px;background:#00b5a8;color:#07333a;font-weight:800;cursor:pointer}
+.ts-general-details .ts-mark-read{background:#e6f5f3;border:1px solid #a4d9d2}
+.ts-general-details>p[role=status]{margin:0 18px 18px}.ts-general-item{padding:12px 0;border-bottom:1px solid #e3eff0}.ts-general-item small{display:block;color:#66828d;margin:5px 0}.ts-general-item p{white-space:pre-wrap;overflow-wrap:anywhere}
+.ts-chat-alert{display:flex;align-items:center;gap:10px;margin:12px 0 0;padding:12px 15px;background:#fff4dc;border:1px solid #ebce8c;border-radius:10px;color:#754d08}
+.ts-chat-badge{display:inline-block;margin-left:12px;border-radius:30px;padding:5px 10px;background:#ffefd0;color:#754500;font-size:11px;vertical-align:middle}
+.ts-profile-message{border:0;background:#00b8a9;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:800}
+@media(prefers-reduced-motion:no-preference){.ts-chat-alert .ts-alert-light,.ts-chat-badge{animation:tsChatPulse 1.9s ease-in-out infinite}@keyframes tsChatPulse{50%{opacity:.45;box-shadow:0 0 0 6px rgba(255,181,55,.15)}}}
+@media(max-width:650px){.ts-pack-general{padding:15px}.ts-general-details button{margin-left:12px}.ts-general-details textarea{width:calc(100% - 24px);margin:12px}}
