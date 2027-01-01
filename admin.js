@@ -232,11 +232,9 @@ async function packDecision(action){
     });
   }
   async function refreshGeneralUnread(){
-    const {data:messages,error}=await db.from('ts_general_correspondence').select('nurse_id,sender_role,created_at').eq('sender_role','nurse').order('created_at',{ascending:false}).limit(500);
+    const {data:rows,error}=await db.rpc('ts_admin_general_unread');
     if(error)throw error;
-    const {data:reads,error:readError}=await db.from('ts_general_message_reads').select('nurse_id,last_read_at').eq('admin_id',uid);if(readError)throw readError;
-    const map=new Map((reads||[]).map(r=>[r.nurse_id,r.last_read_at]));const unread=new Map();
-    for(const m of messages||[]){if(!map.has(m.nurse_id)||new Date(m.created_at)>new Date(map.get(m.nurse_id))){unread.set(m.nurse_id,(unread.get(m.nurse_id)||0)+1)}}
+    const unread=new Map((rows||[]).filter(r=>Number(r.unread_count)>0).map(r=>[r.nurse_id,Number(r.unread_count)]));
     const changed=JSON.stringify([...generalUnread])!==JSON.stringify([...unread]);generalUnread=unread;
     if(changed&&['Nurse Applications','General Messages'].includes(current)&&!document.hidden)render();
   }
@@ -253,18 +251,19 @@ async function packDecision(action){
   }
 
   async function renderGeneralInbox(){
-    const target=document.getElementById('ts-general-inbox-content');if(!target)return;
-    const {data,error}=await db.from('ts_general_correspondence').select('id,nurse_id,sender_role,body,created_at').order('created_at',{ascending:false}).limit(500);
-    if(error){target.textContent='Unable to load messages: '+error.message;return}
-    const grouped=new Map();for(const row of data||[]){if(!grouped.has(row.nurse_id))grouped.set(row.nurse_id,[]);grouped.get(row.nurse_id).push(row)}
-    target.replaceChildren();if(!grouped.size){target.textContent='No general messages yet.';return}
-    for(const [id,rows] of grouped){if(generalNurse&&id!==generalNurse)continue;const profile=dataFromProfile(id);const card=document.createElement('section');card.className='ts-general-conversation';const heading=document.createElement('h3');heading.textContent=profile?.full_name||'Nurse '+id.slice(0,8);card.append(heading);
-      for(const m of rows.slice().reverse()){const article=document.createElement('div');article.className='tc-thread-item '+(m.sender_role==='admin'?'tc-from-admin':'tc-from-nurse');const strong=document.createElement('strong');strong.textContent=m.sender_role==='admin'?'ToothScout':'Nurse';const time=document.createElement('small');time.textContent=new Date(m.created_at).toLocaleString('en-GB');const body=document.createElement('p');body.textContent=m.body;article.append(strong,time,body);card.append(article)}
-      const input=document.createElement('textarea');input.maxLength=5000;input.placeholder='Reply to this nurse';input.setAttribute('aria-label','General reply for '+heading.textContent);
-      const button=document.createElement('button');button.type='button';button.textContent='Send reply';const feedback=document.createElement('p');feedback.setAttribute('role','status');button.onclick=async()=>{const body=input.value.trim();if(!body){feedback.textContent='Enter a reply.';return}button.disabled=true;try{const {error}=await db.rpc('ts_general_message_send',{p_nurse:id,p_body:body});if(error)throw error;input.value='';await renderGeneralInbox()}catch(e){feedback.textContent='Not sent: '+e.message}finally{button.disabled=false}};
-      card.append(input,button,feedback);target.append(card);
+    const host=document.getElementById('view');if(!host)return;
+    const nurses=data('ts_nurse_onboarding');
+    const cards=[];
+    for(const nurse of nurses){
+      const id=nurse.nurse_id;if(!id)continue;
+      const {data:messages,error}=await db.rpc('ts_general_messages_list',{p_nurse:id});
+      if(error){cards.push(`<p>${esc(error.message)}</p>`);continue;}
+      if(!(messages||[]).length)continue;
+      cards.push(`<article class="ops-card"><h3>${esc(id)}</h3><p>${messages.length} messages · ${generalUnread.get(id)||0} unread</p><button type="button" data-general-profile="${esc(id)}">Open conversation</button></article>`);
     }
+    host.innerHTML=`<div class="ops-card"><h2>General Messages</h2><p>Open a nurse conversation from their application or profile.</p></div>${cards.join('')||'<p>No general conversations found.</p>'}`;
   }
+
   function dataFromProfile(id){return data('ts_profiles').find(p=>p.id===id)}
 function render(){const nav=$('nav');nav.innerHTML=modules.map(m=>`<button data-go="${esc(m)}" class="${current===m?'active':''}">${esc(m)}</button>`).join('');$('heading').textContent=current;let html='';if(selectedTask)html=actionDetail(selectedTask.type,selectedTask.id);else if(current==='Overview')html=overview();else if(['Live Operations','Calendar','Directory','System Health'].includes(current))html='<div id="ops-enhancement-root"></div>';else if(current==='Action Centre')html=actions();else if(current==='Nurse Applications')html=packNurse?applicationPack(packNurse):applicationQueue();else if(current==='General Messages')html='<div id="ts-general-inbox" class="ops-card"><h2>General ToothScout messages</h2><p>Messages are separate from application review decisions.</p><div id="ts-general-inbox-content">Loading...</div></div>';else if(current==='Dental Nurses')html=profiles('nurse');else if(current==='Dental Practices')html=profiles('practice');else if(current==='Regional Intelligence')html=regional();else if(current==='Evidence Review')html=evidenceReview();else if(current==='Compliance')html=`<div class="ops-card"><h2>Certificate verification</h2><p>${count('ts_compliance_documents',d=>d.status==='pending')} pending submissions.</p><a href="evidence-review.html">Open secure evidence reviewer</a> | <a href="compliance.html">Nurse upload page</a><p>Use the existing verified compliance administration controls for evidence review. This new dashboard does not replace those review permissions.</p></div>`;else if(current==='Shifts')html=`<div class="ops-card"><h2>Shifts</h2>${data('ts_jobs').map(j=>record(Object.entries(j).slice(0,12))).join('')||empty()}</div>`;else if(current==='Matching')html=`<div class="ops-card"><h2>Expressions of interest</h2>${data('ts_applications').map(a=>record(Object.entries(a).slice(0,12))).join('')||empty()}<p>Matching decisions remain in the existing marketplace administration workflow.</p></div>`;else if(tables[current])html=generic(current);else if(current==='Reports & Audit')html=`<div class="ops-card"><h2>Reports</h2><p>Current records: ${data('ts_profiles').length} profiles, ${data('ts_jobs').length} shifts, ${data('ts_ops_bookings').length} bookings.</p><p>Audit history remains in the existing marketplace database; this screen does not yet expose it.</p></div>`;else html=`<div class="ops-card"><h2>${esc(current)}</h2><p>This module needs a separate service or workflow before it can be operated here. No automated email, payments, contract signing or configuration changes are claimed.</p></div>`;$('view').innerHTML=html;if(opsEnhancement)opsEnhancement.render(current);if(current==='Nurse Applications'&&packNurse)mountAdminCorrections({db,nurse:packNurse,refresh:load});if(current==='Nurse Applications'&&packNurse){renderPackSectionHistory(packNurse);mountPackGeneralMessages(packNurse).catch(e=>notify('Messaging: '+e.message,true));}if(current==='General Messages')renderGeneralInbox().catch(e=>notify('General inbox unavailable: '+e.message,true));}
 async function change(table,id,values){const {error}=await db.from(table).update(values).eq('id',id);if(error)throw Error(error.message);await load()}
