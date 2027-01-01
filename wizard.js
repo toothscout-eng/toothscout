@@ -1111,6 +1111,11 @@ if (step === 5) {
       card.append(info);panel.append(card); }
   function render() {
     document.body.classList.toggle('ts-submitted-view',state.submitted);
+      if(state.submitted && !document.getElementById('ts-nurse-signout')){
+        const header=document.querySelector('header');
+        if(header){const btn=el('button','ts-nurse-signout','Sign out');btn.id='ts-nurse-signout';btn.type='button';btn.addEventListener('click',async()=>{btn.disabled=true;try{const {error}=await state.client.auth.signOut();if(error)throw error;window.location.replace('account.html')}catch(e){btn.disabled=false;toast('Sign out failed: '+e.message)}});header.append(btn)}
+      }
+
     const panel = $('#panel');
     if(!panel) { toast('Wizard panel missing from wizard.html'); return; }
     panel.replaceChildren();

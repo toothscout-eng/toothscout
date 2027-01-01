@@ -58,3 +58,8 @@
 .ts-submitted-view .tc-general .tc-send{padding:13px 22px;border-radius:10px;background:#00b5a8;border:0;font-weight:800}
 .ts-submitted-view .tc-general .tc-thread-list{max-height:360px;overflow:auto}
 @media(max-width:720px){.ts-submitted-view .tc-review-overview{grid-template-columns:1fr}.ts-submitted-view .tc-nurse-summary,.ts-submitted-view .tc-general{padding:17px}}
+
+/* Submitted portal sign out */
+.ts-nurse-signout{margin-left:auto;border:1px solid #4ed5c9;border-radius:10px;padding:11px 18px;background:#00b5a8;color:#062c3e;font:800 14px inherit;cursor:pointer}
+.ts-nurse-signout:hover{background:#69e4d8}.ts-nurse-signout:focus-visible{outline:3px solid #f4bd51;outline-offset:3px}
+.ts-submitted-view .tc-status-unavailable{border-left:4px solid #c1cdd3;background:#f7f9fa}
