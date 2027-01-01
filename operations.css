@@ -91,3 +91,28 @@
  @keyframes tsNewBadge{50%{background:#0b9f89;color:#fff;box-shadow:0 0 0 6px #00a99c24}}
  @keyframes tsNewCard{50%{box-shadow:0 0 0 5px #00a99c1b,0 14px 32px #008c771b}}
 }
+
+
+/* ToothScout queue: clearly separated notification copy and consistent card geometry */
+.ts-queue-card{box-sizing:border-box;display:flex;flex-direction:column;gap:0}
+.ts-queue-head{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:14px;align-items:center}
+.ts-queue-head>div:nth-child(2){min-width:0}
+.ts-queue-status{justify-self:end;margin-left:0;white-space:normal;text-align:center;line-height:1.35}
+.ts-queue-alert{display:flex;align-items:flex-start;gap:13px;margin:19px 0 0;padding:15px 17px;border:1px solid #b9e7dd;border-radius:12px;background:#eefaf6;line-height:1.5;color:#174b51}
+.ts-queue-alert>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ts-queue-alert strong{display:block;font-size:14px;color:#075c56}
+.ts-queue-alert small{display:block;font-size:13px;line-height:1.55;color:#3c6570;overflow-wrap:anywhere}
+.ts-alert-light{flex:0 0 11px;width:11px;height:11px;margin-top:5px;border-radius:50%;background:#00b59f}
+.ts-queue-new .ts-queue-facts{margin-top:18px}
+@media(max-width:650px){.ts-queue-head{grid-template-columns:44px minmax(0,1fr)}.ts-queue-status{grid-column:1/-1;justify-self:start}.ts-queue-alert{padding:13px}}
+/* Review pack: highlight precisely the sections with authoritative resubmitted status */
+.ts-review-section:has(>summary .tc-resubmitted){border:2px solid #00a99c;background:#fbfffe}
+.ts-review-section:has(>summary .tc-resubmitted)>summary{background:#eafaf6}
+.ts-review-section>summary{gap:14px;flex-wrap:wrap}
+.ts-review-section>summary .tc-light{margin-left:auto}
+@media(prefers-reduced-motion:no-preference){
+ .ts-review-section:has(>summary .tc-resubmitted){animation:tsSectionAttention 2.5s ease-in-out infinite}
+ .ts-review-section:has(>summary .tc-resubmitted)>summary .tc-light{animation:tsSectionBadge 1.8s ease-in-out infinite}
+ @keyframes tsSectionAttention{50%{box-shadow:0 0 0 5px rgba(0,169,156,.14),0 8px 25px rgba(0,169,156,.13)}}
+ @keyframes tsSectionBadge{50%{background:#00a99c;color:#fff}}
+}

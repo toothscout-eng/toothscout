@@ -152,7 +152,6 @@ export async function mountNurseCorrections({db,nurse,status}){
      if(r.status==='awaiting_nurse'){root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,true));}else{card.classList.add('tc-compact-status');overview.append(card);}
   }
   for(const key of KEYS){if(rows.some(r=>r.section_key===key))continue;const card=make('article','tc-item tc-compact-status tc-status-unavailable');card.append(make('span','tc-light','Status awaiting confirmation'),make('h3','',LABEL[key]));overview.append(card);}
-  for(const key of KEYS){if(rows.some(r=>r.section_key===key))continue;const card=make('article','tc-item tc-compact-status tc-status-unavailable');card.append(make('span','tc-light','Status awaiting confirmation'),make('h3','',LABEL[key]));overview.append(card);}
   if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}
 }
