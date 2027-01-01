@@ -1075,7 +1075,7 @@ if (step === 5) {
     const rejected = status === 'rejected';
     const title = status==='approved' ? 'Welcome to ToothScout' : more ? 'Your action is needed'  : rejected ? 'An update about your application' : reviewing ? 'Your application is being reviewed' : 'Application received';
     hero.append(el('h2','',title));
-    hero.append(el('p','',more ? 'Our review team has requested specific updates. See the instructions below and edit only the highlighted sections.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
+    hero.append(el('p','',more ? 'We need some additional information to progress your ToothScout application. Please review the highlighted sections and provide the requested corrections or missing information. You can complete and submit each section separately. If you have questions, use the relevant section correspondence facility. Once submitted, ToothScout will review the updates. We will contact you if further information is needed; otherwise your application will progress towards approval, subject to remaining checks. Please check your portal and email regularly.' : rejected ? 'Please check your email for an update from ToothScout.' : reviewing ? 'Our team is checking your application and professional evidence.' : 'Your onboarding is complete and your application is awaiting review. Please check back in a few days.'));
     card.append(hero);
     const stages=el('ol','ts-track-stages');
     const stageData=[
@@ -1092,8 +1092,8 @@ if (step === 5) {
     });
     card.append(stages);
     const info=el('div','ts-track-info');
-    info.append(el('strong','','What happens next?'));
-    info.append(el('p','',more ? 'We will explain which information needs updating. Do not start a new application.' : 'We will email you once your application is approved, or contact you if we need more information. You cannot accept shifts until approved.'));
+    // Next-step guidance is consolidated in the introduction.
+    
       if(more && state.correctionMode){
         const action=el('section','ts-correction-card');
         action.append(el('h3','','Changes requested by ToothScout'));
@@ -1106,12 +1106,6 @@ if (step === 5) {
           action.append(row);
         });
         card.append(action);
-      }
-      if(more){
-        const history=el('div','ts-correction-history');
-        history.append(el('h3','','Previous review comments'));
-        (state.reviewHistory||[]).forEach(h=>{const row=el('div','ts-correction-row');row.append(el('strong','',SECTION_NAMES[h.section_key]||h.section_key),el('p','',h.comment_text));history.append(row)});
-        if((state.reviewHistory||[]).length)card.append(history);
       }
       info.append(el('small','','Your application status is loaded from ToothScout each time you sign in.'));
       card.append(info);panel.append(card); }

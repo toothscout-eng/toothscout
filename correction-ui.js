@@ -7,14 +7,14 @@ const make=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.classNa
 async function rpc(db,name,args){const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
 async function adminRows(db,nurse){const {data,error}=await db.rpc('ts_admin_section_list',{p_nurse:nurse});if(error)throw error;return data||[]}
 
-async function sectionThread(db,nurse,key,admin){
+async function sectionThread(db,nurse,key,admin,canCompose=true){
  const box=make('div','tc-thread');box.append(make('h4','','Section correspondence'));
  const list=make('div','tc-thread-list');box.append(list);
  const reload=async()=>{list.replaceChildren();try{const rows=await rpc(db,'ts_section_messages',{p_nurse:nurse,p_section:key});for(const m of rows||[]){const item=make('article','tc-thread-item tc-from-'+m.sender_role);item.append(make('strong','',m.sender_role==='admin'?'ToothScout':'Nurse'),make('small','',new Date(m.created_at).toLocaleString('en-GB')),make('p','',m.body));list.append(item)}if(!rows?.length)list.append(make('p','','No messages in this section yet.'))}catch(e){list.append(make('p','tc-error','Messages unavailable: '+e.message))}};
  const input=make('textarea');input.maxLength=5000;input.placeholder=admin?'Write a message to the nurse':'Write a message to ToothScout';input.setAttribute('aria-label','New section message');
  const send=make('button','tc-button','Send message');send.type='button';const result=make('p','tc-message','');
  send.onclick=async()=>{send.disabled=true;try{await rpc(db,'ts_section_send_message',{p_nurse:nurse,p_section:key,p_body:input.value});input.value='';result.textContent='Message saved to this section.';await reload()}catch(e){result.textContent='Not sent: '+e.message}finally{send.disabled=false}};
- box.append(input,send,result);await reload();return box;
+ if(canCompose)box.append(input,send,result);else box.append(make('p','tc-readonly-note','This section has been accepted. Previous correspondence remains available for reference.'));await reload();return box;
 }
 
 export async function mountAdminCorrections({db,nurse,refresh}){
@@ -77,10 +77,10 @@ export async function mountNurseCorrections({db,nurse,status}){
   const forms=[];
   for(const r of rows){
    const card=make('article','tc-item');card.append(make('span','tc-light tc-'+r.status,TONES[r.status]||r.status),make('h3','',LABEL[r.section_key]||r.section_key));
-   if(r.comment && r.status==='awaiting_nurse')card.append(make('p','tc-instruction',r.comment));
+   if(r.comment && r.status==='awaiting_nurse'){const instruction=make('div','tc-instruction');instruction.append(make('strong','','ToothScout comment: What you need to correct'),make('p','',r.comment));card.append(instruction);}
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
-    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue}
+    if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,r.status!=='accepted'));continue}
     const form=make('form','tc-edit-form');const inputs=[];let refGroup=null;
     for(const [key,label] of fields){
      if(r.section_key==='references' && /^ref[12]_/.test(key)){
@@ -98,10 +98,10 @@ export async function mountNurseCorrections({db,nurse,status}){
       await rpc(db,'ts_nurse_correction_save',{p_section:r.section_key,p_answers:patch});result.textContent='Saved securely. You can now submit all requested sections.';
       form.dataset.saved='yes';
      }catch(e){result.textContent='Not saved: '+e.message;}finally{save.disabled=false;}});
-    send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
+    send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');card.querySelector('.tc-instruction')?.remove();const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
     card.append(form);forms.push(form);
    }
-   root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));
+   root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,r.status!=='accepted'));
   }
   if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}

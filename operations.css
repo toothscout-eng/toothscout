@@ -24,3 +24,9 @@
 #ts-bank-result{margin-top:12px;padding:13px 15px;border:1px solid #cfe3e6;border-radius:10px;background:#fff;color:#2e5968;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:540px){.ts-payment button[data-bank-read]{width:100%;margin:6px 0}}
 @media(prefers-reduced-motion:reduce){.ts-payment button[data-bank-read]{transition:none}}
+
+/* Resubmission alert uses real section review records loaded by admin.js */
+.ts-queue-card:has(.ts-queue-status[data-new-info="true"]){border-color:#00a99c;box-shadow:0 8px 25px rgba(0,169,156,.14)}
+.ts-queue-status[data-new-info="true"]{background:#d9f8ed;color:#096344;font-weight:800}
+.ts-queue-status[data-new-info="true"]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#00a99c;margin-right:6px}
+@media(prefers-reduced-motion:no-preference){.ts-queue-status[data-new-info="true"]::before{animation:tsAlert 2.5s ease-in-out infinite}@keyframes tsAlert{50%{opacity:.35}}}

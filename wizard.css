@@ -27,3 +27,16 @@
 .travel-slider-labels {padding-inline:9px;}
 
 .ts-submitted-view .side,.ts-submitted-view .topline,.ts-submitted-view .track,.ts-submitted-view .nav{display:none!important}.ts-submitted-view .workspace{max-width:1180px;margin:0 auto}.ts-submitted-view #panel{max-width:100%;padding:0}
+
+/* ToothScout v2 tracker: presentation only, no changes to application logic */
+.ts-submitted-view .ts-track-stages{grid-template-columns:repeat(4,minmax(0,1fr));gap:0!important;margin:25px 0!important}
+.ts-submitted-view .ts-track-stages li{position:relative;display:flex!important;flex-direction:column;align-items:center;text-align:center;padding:12px 10px!important;border:0!important;border-radius:0!important;background:transparent!important;min-width:0}
+.ts-submitted-view .ts-track-stages li:not(:last-child)::after{content:"";position:absolute;top:30px;left:calc(50% + 25px);width:calc(100% - 50px);height:3px;background:#d2e6e8;border-radius:4px}
+.ts-submitted-view .ts-track-stages li.done:not(:last-child)::after{background:#00a99c}
+.ts-submitted-view .ts-track-dot{flex:0 0 40px!important;width:40px!important;height:40px!important;min-width:40px!important;border-radius:12px!important;box-sizing:border-box;transform:none!important;box-shadow:none!important;margin:0 auto 12px!important;font-size:15px}
+.ts-submitted-view .ts-track-stages li.current .ts-track-dot{box-shadow:0 0 0 4px #d9f8f3!important}
+.ts-submitted-view .ts-track-stages li strong{font-size:13px;line-height:1.4}.ts-submitted-view .ts-track-stages li small{font-size:11px;line-height:1.45}
+.ts-submitted-view .ts-track-hero{padding:clamp(20px,4vw,32px);border-radius:18px}.ts-submitted-view .ts-track-card{max-width:1120px!important}
+@media(max-width:650px){.ts-submitted-view .ts-track-stages{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:16px!important}.ts-submitted-view .ts-track-stages li:nth-child(2)::after{display:none}}
+@media(max-width:360px){.ts-submitted-view .ts-track-stages{grid-template-columns:1fr!important}.ts-submitted-view .ts-track-stages li::after{display:none!important}}
+@media(prefers-reduced-motion:reduce){.ts-track-dot{animation:none!important;transition:none!important}}
