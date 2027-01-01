@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { mountNurseCorrections, enhanceNurseTracker } from './correction-ui.js';
+import { mountNurseCorrections, enhanceNurseTracker, mountNurseGeneralMessages } from './correction-ui.js';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
 /* ToothScout nurse onboarding - reconstructed complete wizard.js
  * IMPORTANT: RPC argument names and database return shapes must be verified
@@ -34,7 +34,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './supabase-config.js';
     if(!state.correctionMode) return;
     await submit();
   }
-  const DISTANCES = ['5', '10', '15', '20', '30', '40', '50', '60_plus'];
+  const DISTANCES = ['0', '5', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', '60_plus'];
   const KINDS = [['gdc','GDC registration'],['identity','Proof of identity'],['proof_of_address','Proof of address'],['rtw','Right to work'],['dbs','Enhanced DBS'],['indemnity','Professional indemnity'],['hepb','Hepatitis B / occupational health'],['bls','Basic or immediate life support'],['safeguarding','Safeguarding'],['qualification','Dental nursing qualification'],['cv','CV (recommended)']];
   const BANK_KEYS = new Set(['bank_holder','bank_name','bank_sort','bank_account','holder','sort_code','account_number']);
   const state = { correctionMode: false, reviewNote: '', correctionSections: [], step: 0, draft: {}, evidence: [], bankReady: false, bankDetails: null, dirty: false, saving: false, savePromise: null, submitted: false, busy: false, navigating: false, saveTimer: null, lastError: '', client: null, user: null, status: '' };

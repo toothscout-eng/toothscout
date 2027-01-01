@@ -58,7 +58,7 @@ export async function mountAdminCorrections({db,nurse,refresh}){
 const EDIT_FIELDS={
  personal:[['first_name','First name'],['last_name','Last name'],['email','Email'],['phone','Telephone'],['address_line1','Address line 1'],['address_line2','Address line 2'],['address_town','Town or city'],['address_county','County'],['postcode','Postcode']],
  professional:[['gdc','GDC number'],['experience','Years of experience'],['software','Software'],['specialisms','Specialisms'],['reception_willing','Reception duties']],
- availability:[['days','Working days (comma separated)'],['radius','Travel radius (miles)'],['transport','Transport (comma separated)']],
+ availability:[],
  references:[
  ['ref1_practice','Dental practice or organisation'],['ref1_location','Practice location'],['ref1_nurse_role','Your position at this practice'],['ref1_name','Referee full name'],['ref1_role','Referee position / job title'],['ref1_email','Referee email'],['ref1_phone','Referee telephone'],['ref1_from','Employment start date'],['ref1_until','Employment end date'],
  ['ref2_practice','Dental practice or organisation'],['ref2_location','Practice location'],['ref2_nurse_role','Your position at this practice'],['ref2_name','Referee full name'],['ref2_role','Referee position / job title'],['ref2_email','Referee email'],['ref2_phone','Referee telephone'],['ref2_from','Employment start date'],['ref2_until','Employment end date']]
@@ -82,6 +82,53 @@ export async function mountNurseCorrections({db,nurse,status}){
     const fields=EDIT_FIELDS[r.section_key];
     if(!fields){card.append(make('p','','For evidence replacements, contact ToothScout for a specific document request. Existing files are preserved.'));root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,r.status!=='accepted'));continue}
     const form=make('form','tc-edit-form');const inputs=[];let refGroup=null;
+    if(r.section_key==='availability'){
+      const saved={...state?.answers,...(state?.drafts?.availability||{})};
+      const days=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+      const transport=['Car','Motorcycle','Public transport','Cycling','Walking','Other'];
+      const existingTransport=Array.isArray(saved.transport)?saved.transport:String(saved.transport||'').split(',').map(x=>x.trim()).filter(Boolean);
+      const selectedDays=new Set(Array.isArray(saved.days)?saved.days:String(saved.days||'').split(',').map(x=>x.trim()).filter(Boolean));
+      const selectedTransport=new Set(existingTransport.map(x=>x==='I can drive'?'Car':x));
+      const group=(title,values,selected,key)=>{
+        const wrap=make('div','tc-field tc-wide');wrap.append(make('strong','',title));
+        const choices=make('div','tc-choice-row');choices.setAttribute('role','group');choices.setAttribute('aria-label',title);
+        for(const value of values){const b=make('button','tc-choice'+(selected.has(value)?' tc-selected':''),value);b.type='button';b.setAttribute('aria-pressed',String(selected.has(value)));
+          b.onclick=()=>{selected.has(value)?selected.delete(value):selected.add(value);b.classList.toggle('tc-selected',selected.has(value));b.setAttribute('aria-pressed',String(selected.has(value)));form.dataset.saved='no';};choices.append(b);}
+        wrap.append(choices);form.append(wrap);
+      };
+      group('Usual working days',days,selectedDays,'days');
+      const radiusValues=['0','5','10','15','20','25','30','35','40','45','50','55','60_plus'];
+      const current=String(saved.radius??'20');
+      const radiusWrap=make('div','tc-field tc-wide');radiusWrap.append(make('strong','','Maximum travel distance'));
+      const readout=make('output','tc-radius-readout',current==='60_plus'?'60+ miles':current+' miles');
+      const slider=make('input','tc-radius');slider.type='range';slider.min='0';slider.max='12';slider.step='1';slider.value=String(Math.max(0,radiusValues.indexOf(current)));
+      slider.setAttribute('aria-label','Travel radius, in five-mile increments');slider.setAttribute('aria-valuetext',readout.textContent);
+      const ticks=make('div','tc-radius-ticks');for(const n of ['0','10','20','30','40','50','60+'])ticks.append(make('span','',n));
+      slider.addEventListener('input',()=>{const v=radiusValues[Number(slider.value)];readout.textContent=v==='60_plus'?'60+ miles':v+' miles';slider.setAttribute('aria-valuetext',readout.textContent);form.dataset.saved='no';});
+      radiusWrap.append(readout,slider,ticks);form.append(radiusWrap);
+      group('Transport methods',transport,selectedTransport,'transport');
+      const otherWrap=make('label','tc-field tc-wide');otherWrap.append(make('span','','Other transport details (if selected)'));
+      const other=make('input','tc-input');other.type='text';other.value=String(saved.transport_other??'');other.maxLength=250;otherWrap.append(other);form.append(otherWrap);
+      const buildPatch=()=>{
+        if(!selectedDays.size)throw Error('Select at least one working day.');
+        if(!selectedTransport.size)throw Error('Select at least one transport method.');
+        if(selectedTransport.has('Other')&&!other.value.trim())throw Error('Describe your other transport method.');
+        return {days:days.filter(x=>selectedDays.has(x)),radius:radiusValues[Number(slider.value)],transport:transport.filter(x=>selectedTransport.has(x)).map(x=>x==='Car'?'I can drive':x),transport_other:selectedTransport.has('Other')?other.value.trim():''};
+      };
+      const save=make('button','tc-save','Save progress');save.type='submit';form.append(save);
+      const send=make('button','tc-send','Submit this section for review');send.type='button';form.append(send);
+      const result=make('p','tc-message','');form.append(result);
+      form.addEventListener('submit',async ev=>{ev.preventDefault();save.disabled=true;result.textContent='Saving...';try{await rpc(db,'ts_nurse_correction_save',{p_section:'availability',p_answers:buildPatch()});form.dataset.saved='yes';result.textContent='Availability and travel saved.';}catch(e){result.textContent='Not saved: '+e.message}finally{save.disabled=false}});
+      send.onclick=async()=>{send.disabled=true;try{
+        await rpc(db,'ts_nurse_correction_save',{p_section:'availability',p_answers:buildPatch()});
+        const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:'availability'});
+        form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.querySelector('.tc-instruction')?.remove();
+        result.textContent='Received by ToothScout. Revision '+(response?.revision??'')+' awaiting review.';
+        if(!root.querySelector('.tc-edit-form'))notice.textContent='Your updated information is under ToothScout review. Please check your portal and email for updates.';
+      }catch(e){result.textContent='Not submitted: '+e.message;send.disabled=false}};
+      card.append(form);root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false));continue;
+    }
+
     for(const [key,label] of fields){
      if(r.section_key==='references' && /^ref[12]_/.test(key)){
       const number=key.slice(3,4);
@@ -110,4 +157,16 @@ export async function enhanceNurseTracker({db,nurse,status}){
  const card=document.querySelector('.ts-track-card');if(!card)return;
  const dots=card.querySelectorAll('.ts-track-dot');dots.forEach(d=>d.classList.add('tc-round-dot'));
  if(status==='changes_required'){const hero=card.querySelector('.ts-track-hero p');if(hero)hero.textContent='Please read the section feedback below. Your original application is preserved.'}
+}
+
+// General messaging uses its own table and does not call any section-review RPC.
+export async function mountNurseGeneralMessages({db,nurse}){
+ const panel=document.querySelector('#panel');if(!panel)return;
+ panel.querySelectorAll('.tc-general').forEach(e=>e.remove());
+ const box=make('section','tc-workspace tc-general');box.append(make('h2','','Message ToothScout'),make('p','','For general questions, independent of application corrections.'));panel.append(box);
+ const list=make('div','tc-thread-list');const status=make('p','tc-message','');const input=make('textarea','tc-input');input.placeholder='Write your general question to ToothScout';input.maxLength=5000;input.setAttribute('aria-label','General message to ToothScout');
+ const send=make('button','tc-send','Send general message');send.type='button';
+ const load=async()=>{const {data,error}=await db.from('ts_general_messages').select('id,sender_role,body,created_at').eq('nurse_id',nurse).order('created_at',{ascending:true}).limit(200);if(error)throw error;list.replaceChildren();for(const row of data||[]){const item=make('article','tc-thread-item '+(row.sender_role==='admin'?'tc-from-admin':'tc-from-nurse'));item.append(make('strong','',row.sender_role==='admin'?'ToothScout':'You'),make('small','',new Date(row.created_at).toLocaleString('en-GB')),make('p','',row.body));list.append(item)}if(!data?.length)list.append(make('p','','No general messages yet.'));};
+ send.onclick=async()=>{const body=input.value.trim();if(!body){status.textContent='Please enter a message.';return}send.disabled=true;try{const {error}=await db.from('ts_general_messages').insert({nurse_id:nurse,sender_id:nurse,sender_role:'nurse',body});if(error)throw error;input.value='';status.textContent='Message saved. ToothScout can now reply in the administrator inbox.';await load()}catch(e){status.textContent='Message not sent: '+e.message}finally{send.disabled=false}};
+ box.append(list,input,send,status);try{await load()}catch(e){status.textContent='General messages unavailable: '+e.message+' (check database migration and permissions).';send.disabled=true}
 }

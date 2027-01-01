@@ -30,3 +30,5 @@
 .ts-queue-status[data-new-info="true"]{background:#d9f8ed;color:#096344;font-weight:800}
 .ts-queue-status[data-new-info="true"]::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#00a99c;margin-right:6px}
 @media(prefers-reduced-motion:no-preference){.ts-queue-status[data-new-info="true"]::before{animation:tsAlert 2.5s ease-in-out infinite}@keyframes tsAlert{50%{opacity:.35}}}
+
+.ts-general-conversation{border:1px solid #d2e5e7;border-radius:14px;padding:18px;margin:16px 0;background:#fff}.ts-general-conversation .tc-thread-item{padding:12px;border-radius:10px;background:#eef8f7;margin:8px 0}.ts-general-conversation .tc-from-admin{background:#e7f3ff}.ts-general-conversation small{display:block;color:#57717e}.ts-general-conversation p{white-space:pre-wrap;overflow-wrap:anywhere}.ts-general-conversation textarea{width:100%;min-height:85px;box-sizing:border-box;padding:12px;border:1px solid #a9cbd0;border-radius:9px}.ts-general-conversation button{background:#00b8a9;border:0;border-radius:9px;padding:11px 16px;font-weight:800;cursor:pointer}
