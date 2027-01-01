@@ -35,13 +35,13 @@ export async function mountAdminCorrections({db,nurse,refresh}){
   const summary=section.querySelector('summary');if(!summary)continue;
   summary.querySelectorAll('.tc-light').forEach(x=>x.remove());
   const badge=make('span','tc-light tc-'+r.status,TONES[r.status]||'Not reviewed');summary.append(badge);
-  const controls=make('div','tc-section-controls');
-  const label=make('label','','Review decision');const select=make('select');
+  const controls=make('div','tc-section-controls');controls.setAttribute('aria-label','Section review controls');
+  const label=make('label','tc-review-label','Review decision');const select=make('select','tc-review-select');
   for(const [v,t] of [['not_reviewed','Not reviewed'],['in_review','In review'],['accepted','Accepted'],['amend','Amendments required from nurse'],['rejected','Rejected']]){const o=make('option','',t);o.value=v;select.append(o)}
   select.value=['awaiting_nurse','resubmitted'].includes(r.status)?'in_review':r.status;
   label.append(select);
-  const commentLabel=make('label','','Comments for this section');const textarea=make('textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value=r.status==='resubmitted'?'':(r.comment||'');commentLabel.append(textarea);
-  const save=make('button','tc-button','Save section decision');save.type='button';
+  const commentLabel=make('label','tc-review-label tc-comment-label','Comments for this section');const textarea=make('textarea','tc-review-textarea');textarea.placeholder='Specific feedback or amendment instructions';textarea.value=r.status==='resubmitted'?'':(r.comment||'');commentLabel.append(textarea);
+  const save=make('button','tc-button tc-review-save','Save section decision');save.type='button';
   save.onclick=async()=>{save.disabled=true;try{await rpc(db,'ts_admin_section_decide',{p_nurse:nurse,p_section:key,p_status:select.value,p_comment:textarea.value.trim()||null});if(select.value==='amend'){await rpc(db,'ts_admin_publish_section_amendments',{p_nurse:nurse});}setNotice(LABEL[key]+(select.value==='amend'?' amendment saved and published.':' decision saved.'));await refresh()}catch(e){setNotice(e.message,true)}finally{save.disabled=false}};
   controls.append(label,commentLabel,save);section.querySelector('.ts-review-body')?.append(controls);section.querySelector('.ts-review-body')?.append(await sectionThread(db,nurse,key,true));
  }
