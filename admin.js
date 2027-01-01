@@ -23,7 +23,7 @@ async function fetchTable(name){const {data,error}=await db.from(name).select('*
   settled.forEach((r,i)=>{if(r.status==='fulfilled')fresh.set(r.value[0],r.value[1]);else reviewErrors.push(r.reason?.message||String(r.reason))});
   liveSectionReviews=fresh;sectionReviewErrors=reviewErrors;
   const allErrors=[...errors,...reviewErrors.map(x=>'Section review: '+x)];
-  notify(allErrors.length?'Some data could not load: '+allErrors.join(' | '):'Live records loaded. Figures reflect stored data only.',!!allErrors.length);render();if(opsEnhancement)opsEnhancement.onRefresh();refreshGeneralUnread().catch(e=>console.warn('General message alerts unavailable',e))}finally{loading=false}}
+  notify(allErrors.length?'Some data could not load: '+allErrors.join(' | '):'Live records loaded. Figures reflect stored data only.',!!allErrors.length);render();if(opsEnhancement)opsEnhancement.onRefresh();refreshGeneralUnread().catch(e=>{console.warn('General message alerts unavailable',e);notify('General message alerts unavailable: '+e.message,true)})}finally{loading=false}}
 const data=t=>state[t]||[],count=(t,f)=>data(t).filter(f).length;
 const card=(label,value,section)=>`<button class="ops-card ops-kpi" data-go="${esc(section)}"><small>${esc(label)}</small><strong>${esc(value)}</strong><span>Open records →</span></button>`;
 const record=(fields,actions='')=>`<div class="ops-record">${fields.map(([a,b])=>`<p><b>${esc(a)}:</b> ${esc(b)}</p>`).join('')}<div class="ops-actions">${actions}</div></div>`;
@@ -232,9 +232,9 @@ async function packDecision(action){
     });
   }
   async function refreshGeneralUnread(){
-    const {data:messages,error}=await db.from('ts_general_messages').select('nurse_id,sender_role,created_at').eq('sender_role','nurse').order('created_at',{ascending:false}).limit(500);
+    const {data:messages,error}=await db.from('ts_general_correspondence').select('nurse_id,sender_role,created_at').eq('sender_role','nurse').order('created_at',{ascending:false}).limit(500);
     if(error)throw error;
-    const {data:reads,error:readError}=await db.from('ts_general_message_reads').select('nurse_id,last_read_at');if(readError)throw readError;
+    const {data:reads,error:readError}=await db.from('ts_general_message_reads').select('nurse_id,last_read_at').eq('admin_id',uid);if(readError)throw readError;
     const map=new Map((reads||[]).map(r=>[r.nurse_id,r.last_read_at]));const unread=new Map();
     for(const m of messages||[]){if(!map.has(m.nurse_id)||new Date(m.created_at)>new Date(map.get(m.nurse_id))){unread.set(m.nurse_id,(unread.get(m.nurse_id)||0)+1)}}
     const changed=JSON.stringify([...generalUnread])!==JSON.stringify([...unread]);generalUnread=unread;
@@ -254,14 +254,14 @@ async function packDecision(action){
 
   async function renderGeneralInbox(){
     const target=document.getElementById('ts-general-inbox-content');if(!target)return;
-    const {data,error}=await db.from('ts_general_messages').select('id,nurse_id,sender_role,body,created_at').order('created_at',{ascending:false}).limit(500);
+    const {data,error}=await db.from('ts_general_correspondence').select('id,nurse_id,sender_role,body,created_at').order('created_at',{ascending:false}).limit(500);
     if(error){target.textContent='Unable to load messages: '+error.message;return}
     const grouped=new Map();for(const row of data||[]){if(!grouped.has(row.nurse_id))grouped.set(row.nurse_id,[]);grouped.get(row.nurse_id).push(row)}
     target.replaceChildren();if(!grouped.size){target.textContent='No general messages yet.';return}
     for(const [id,rows] of grouped){if(generalNurse&&id!==generalNurse)continue;const profile=dataFromProfile(id);const card=document.createElement('section');card.className='ts-general-conversation';const heading=document.createElement('h3');heading.textContent=profile?.full_name||'Nurse '+id.slice(0,8);card.append(heading);
       for(const m of rows.slice().reverse()){const article=document.createElement('div');article.className='tc-thread-item '+(m.sender_role==='admin'?'tc-from-admin':'tc-from-nurse');const strong=document.createElement('strong');strong.textContent=m.sender_role==='admin'?'ToothScout':'Nurse';const time=document.createElement('small');time.textContent=new Date(m.created_at).toLocaleString('en-GB');const body=document.createElement('p');body.textContent=m.body;article.append(strong,time,body);card.append(article)}
       const input=document.createElement('textarea');input.maxLength=5000;input.placeholder='Reply to this nurse';input.setAttribute('aria-label','General reply for '+heading.textContent);
-      const button=document.createElement('button');button.type='button';button.textContent='Send reply';const feedback=document.createElement('p');feedback.setAttribute('role','status');button.onclick=async()=>{const body=input.value.trim();if(!body){feedback.textContent='Enter a reply.';return}button.disabled=true;try{const {error}=await db.from('ts_general_messages').insert({nurse_id:id,sender_id:uid,sender_role:'admin',body});if(error)throw error;input.value='';await renderGeneralInbox()}catch(e){feedback.textContent='Not sent: '+e.message}finally{button.disabled=false}};
+      const button=document.createElement('button');button.type='button';button.textContent='Send reply';const feedback=document.createElement('p');feedback.setAttribute('role','status');button.onclick=async()=>{const body=input.value.trim();if(!body){feedback.textContent='Enter a reply.';return}button.disabled=true;try{const {error}=await db.rpc('ts_general_message_send',{p_nurse:id,p_body:body});if(error)throw error;input.value='';await renderGeneralInbox()}catch(e){feedback.textContent='Not sent: '+e.message}finally{button.disabled=false}};
       card.append(input,button,feedback);target.append(card);
     }
   }
@@ -293,7 +293,7 @@ document.addEventListener('click',async e=>{const profileMessage=e.target.closes
 document.addEventListener('change',e=>{if(e.target.id==='evidence-nurse'){evidenceNurse=e.target.value;render()}});
 document.addEventListener('submit',async e=>{if(e.target.id==='admin-evidence-upload'){e.preventDefault();const button=e.target.querySelector('button[type=submit]');button.disabled=true;try{await uploadEvidence(e.target)}catch(ex){notify(ex.message,true)}finally{button.disabled=false}return;}if(!['new-action','new-incident','new-invoice'].includes(e.target.id))return;e.preventDefault();const f=new FormData(e.target),v=Object.fromEntries(f);try{if(e.target.id==='new-action')await insert('ts_ops_actions',{title:v.title,priority:v.priority,due_on:v.due_on||null});if(e.target.id==='new-incident')await insert('ts_ops_incidents',v);if(e.target.id==='new-invoice')await insert('ts_ops_invoices',{invoice_number:v.invoice_number,issued_on:new Date().toISOString().slice(0,10),due_on:new Date(Date.now()+30*86400000).toISOString().slice(0,10),net_amount:Number(v.net_amount),vat_amount:Number(v.vat_amount)})}catch(err){notify(err.message,true)}});
 opsEnhancement=createOpsEnhancement({db,getState:()=>state,esc,notify,navigate:(section)=>{current=section;selectedTask=null;render()}});
-  setInterval(()=>{if(current==='Nurse Applications'&&!packNurse&&!document.hidden)load().catch(e=>notify(e.message,true))},20000);
+  setInterval(()=>{if((current==='Nurse Applications'&&!packNurse||current==='General Messages')&&!document.hidden)load().catch(e=>notify(e.message,true))},20000);
 $('refresh').onclick=()=>load().catch(e=>notify(e.message,true));$('signout').onclick=async()=>{await db.auth.signOut();location.href='account.html'};
 (async()=>{const {data:{session}}=await db.auth.getSession();if(!session){location.href='account.html';return}uid=session.user.id;const {data,error}=await db.rpc('ts_compliance_is_admin');if(error||data!==true){notify('Administrator access required. Sign in through My Account.',true);return}await load()})().catch(e=>notify(e.message,true));
 /* Additive ToothScout presentation layer. No database writes. */

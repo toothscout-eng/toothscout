@@ -137,3 +137,9 @@
 .ts-profile-message{border:0;background:#00b8a9;border-radius:9px;padding:10px 14px;cursor:pointer;font-weight:800}
 @media(prefers-reduced-motion:no-preference){.ts-chat-alert .ts-alert-light,.ts-chat-badge{animation:tsChatPulse 1.9s ease-in-out infinite}@keyframes tsChatPulse{50%{opacity:.45;box-shadow:0 0 0 6px rgba(255,181,55,.15)}}}
 @media(max-width:650px){.ts-pack-general{padding:15px}.ts-general-details button{margin-left:12px}.ts-general-details textarea{width:calc(100% - 24px);margin:12px}}
+
+/* ToothScout nurse-message unread alert, using real general correspondence */
+.ts-queue-card:has(.ts-chat-alert){border-color:#e5b35c;box-shadow:0 8px 25px rgba(211,139,29,.13)}
+.ts-chat-alert{align-items:flex-start;line-height:1.5;gap:12px}.ts-chat-alert strong{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:no-preference){.ts-queue-card .ts-chat-alert{animation:tsChatUnreadGlow 2s ease-in-out infinite}@keyframes tsChatUnreadGlow{50%{background:#ffe8b5;box-shadow:0 0 0 5px rgba(240,169,50,.13)}}}
+@media(prefers-reduced-motion:reduce){.ts-queue-card .ts-chat-alert{animation:none!important}}
