@@ -80,3 +80,14 @@
 .ts-review-body .ts-premium-review > button:hover:not(:disabled){background:#007e80 !important}
 .ts-review-body .ts-premium-review > button:disabled{opacity:.55 !important;cursor:wait !important}
 @media(max-width:600px){.ts-review-body .ts-premium-review{padding:16px !important;gap:14px !important}}
+
+
+/* Attention cue for real Supabase resubmissions only */
+.ts-queue-card.ts-queue-new{border:2px solid #00a99c}
+.ts-queue-new .ts-queue-status[data-new-info="true"]{background:#d9f8ed;color:#076346}
+@media(prefers-reduced-motion:no-preference){
+ .ts-queue-new .ts-queue-status[data-new-info="true"]{animation:tsNewBadge 1.7s ease-in-out infinite}
+ .ts-queue-new{animation:tsNewCard 2.6s ease-in-out infinite}
+ @keyframes tsNewBadge{50%{background:#0b9f89;color:#fff;box-shadow:0 0 0 6px #00a99c24}}
+ @keyframes tsNewCard{50%{box-shadow:0 0 0 5px #00a99c1b,0 14px 32px #008c771b}}
+}

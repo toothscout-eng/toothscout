@@ -40,3 +40,21 @@
 @media(max-width:650px){.ts-submitted-view .ts-track-stages{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:16px!important}.ts-submitted-view .ts-track-stages li:nth-child(2)::after{display:none}}
 @media(max-width:360px){.ts-submitted-view .ts-track-stages{grid-template-columns:1fr!important}.ts-submitted-view .ts-track-stages li::after{display:none!important}}
 @media(prefers-reduced-motion:reduce){.ts-track-dot{animation:none!important;transition:none!important}}
+
+
+/* ToothScout compact submitted application dashboard */
+.ts-submitted-view .tc-nurse-summary{max-width:1100px;margin:24px auto;padding:24px;border:1px solid #d7e8e8;border-radius:20px;background:#fff}
+.ts-submitted-view .tc-summary-intro{font-size:15px;color:#53717d}
+.ts-submitted-view .tc-review-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px}
+.ts-submitted-view .tc-review-overview .tc-item{padding:17px 19px;margin:0;border:1px solid #d9e7e9;border-radius:13px;background:#f8fbfc;min-width:0}
+.ts-submitted-view .tc-review-overview .tc-item h3{margin:8px 0 0;font-size:16px}
+.ts-submitted-view .tc-review-overview .tc-light{display:inline-block;padding:5px 10px;border-radius:30px;font-size:11px;font-weight:800;background:#e8f1f5;color:#174d67}
+.ts-submitted-view .tc-review-overview .tc-status-accepted{border-left:4px solid #20a77b;background:#f5fcf8}
+.ts-submitted-view .tc-review-overview .tc-status-accepted .tc-light{background:#d9f7e6;color:#087047}
+.ts-submitted-view .tc-review-overview .tc-status-resubmitted{border-left:4px solid #288fc6}
+.ts-submitted-view .tc-nurse-summary>.tc-item{padding:20px;border:1px solid #e5b867;border-radius:15px;margin:14px 0;background:#fffaf1}
+.ts-submitted-view .tc-general{max-width:1100px;margin:24px auto;padding:26px;border:1px solid #cfe3e5;border-radius:20px;background:#fff;box-shadow:0 8px 25px #092c3e0c}
+.ts-submitted-view .tc-general textarea{display:block;width:100%;min-height:110px;box-sizing:border-box;margin:14px 0}
+.ts-submitted-view .tc-general .tc-send{padding:13px 22px;border-radius:10px;background:#00b5a8;border:0;font-weight:800}
+.ts-submitted-view .tc-general .tc-thread-list{max-height:360px;overflow:auto}
+@media(max-width:720px){.ts-submitted-view .tc-review-overview{grid-template-columns:1fr}.ts-submitted-view .tc-nurse-summary,.ts-submitted-view .tc-general{padding:17px}}

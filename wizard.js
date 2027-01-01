@@ -1118,6 +1118,7 @@ if (step === 5) {
       renderApplicationTracker(panel);
       if(state.user) {
         mountNurseCorrections({db:state.client,nurse:state.user.id,status:state.status});
+          mountNurseGeneralMessages({db:state.client,nurse:state.user.id}).catch(e=>console.error('[ToothScout] General messaging unavailable',e));
         enhanceNurseTracker({db:state.client,nurse:state.user.id,status:state.status});
       }
     } else {

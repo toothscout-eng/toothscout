@@ -68,16 +68,16 @@ const EDIT_FIELDS={
 export async function mountNurseCorrections({db,nurse,status}){
  const panel=document.querySelector('#panel');if(!panel)return;
  panel.querySelectorAll('.tc-nurse').forEach(x=>x.remove());
- const root=make('section','tc-workspace tc-nurse');root.append(make('h2','','Your ToothScout review feedback'));panel.append(root);
+ const root=make('section','tc-workspace tc-nurse tc-nurse-summary');root.append(make('h2','','Your application review'),make('p','tc-summary-intro','See what ToothScout has accepted, what is under review and anything requiring your action.'));panel.append(root);
  const notice=make('p','tc-message','');notice.setAttribute('role','status');root.append(notice);
  try{
   const rows=await rpc(db,'ts_nurse_section_feedback',{});
   const state=await rpc(db,'ts_nurse_correction_load',{});
   const open=rows.filter(r=>r.status==='awaiting_nurse');
   if(!rows.length){root.append(make('p','','No published section comments are available.'));return}
-  const forms=[];
+  const forms=[];const hasActions=open.length>0;root.classList.toggle('tc-needs-action',hasActions);const hero=document.querySelector('.ts-track-hero');if(hero){const heading=hero.querySelector('h2'),desc=hero.querySelector('p');if(heading)heading.textContent=hasActions?'Your action is needed':'Your application is under review';if(desc)desc.textContent=hasActions?'Please complete only the sections requiring changes below. Other sections remain preserved.':'Your latest information has been received. There is nothing further to complete unless ToothScout requests an amendment. Check your account and email for updates.';}const overview=make('div','tc-review-overview');root.append(overview);
   for(const r of rows){
-   const card=make('article','tc-item');card.append(make('span','tc-light tc-'+r.status,TONES[r.status]||r.status),make('h3','',LABEL[r.section_key]||r.section_key));
+   const card=make('article','tc-item');card.classList.add('tc-status-'+r.status);card.append(make('span','tc-light tc-'+r.status,TONES[r.status]||r.status),make('h3','',LABEL[r.section_key]||r.section_key));
    if(r.comment && r.status==='awaiting_nurse'){const instruction=make('div','tc-instruction');instruction.append(make('strong','','ToothScout comment: What you need to correct'),make('p','',r.comment));card.append(instruction);}
    if(r.status==='awaiting_nurse'){
     const fields=EDIT_FIELDS[r.section_key];
@@ -149,7 +149,7 @@ export async function mountNurseCorrections({db,nurse,status}){
     send.onclick=async()=>{send.disabled=true;result.textContent='Submitting section...';try{const response=await rpc(db,'ts_nurse_correction_submit_section',{p_section:r.section_key});result.textContent='Received by ToothScout. Revision '+response.revision+' is now awaiting review.';form.remove();card.querySelector('.tc-light').textContent='Resubmitted, awaiting review';card.classList.add('tc-submitted');card.querySelector('.tc-instruction')?.remove();const pending=root.querySelectorAll('.tc-edit-form').length;if(!pending){notice.textContent='Thank you for providing the additional information. ToothScout has received your responses and they are now under review. If further information is needed, our team will contact you. Once all checks are satisfactory, we will progress your onboarding.';root.classList.add('tc-all-done');}}catch(e){result.textContent='Submission not completed: '+e.message;send.disabled=false;}};
     card.append(form);forms.push(form);
    }
-   root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,r.status!=='accepted'));
+     if(r.status==='awaiting_nurse'){root.append(card);card.append(await sectionThread(db,nurse,r.section_key,false,true));}else{card.classList.add('tc-compact-status');overview.append(card);}
   }
   if(!open.length && rows.some(r=>r.status==='resubmitted')){notice.textContent='Thank you for providing the additional information. Your responses have been received and are under review. ToothScout will contact you if further information is needed.';}
  }catch(e){notice.textContent='Feedback could not be loaded: '+e.message;notice.classList.add('tc-error')}
