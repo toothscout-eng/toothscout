@@ -161,14 +161,66 @@ export async function enhanceNurseTracker({db,nurse,status}){
  if(status==='changes_required'){const hero=card.querySelector('.ts-track-hero p');if(hero)hero.textContent='Please read the section feedback below. Your original application is preserved.'}
 }
 
-// General messaging uses its own table and does not call any section-review RPC.
+// General messaging uses its existing RPCs and table. The alert uses two
+// additional authenticated, nurse-only RPCs created by the accompanying SQL.
 export async function mountNurseGeneralMessages({db,nurse}){
  const panel=document.querySelector('#panel');if(!panel)return;
  panel.querySelectorAll('.tc-general').forEach(e=>e.remove());
- const box=make('section','tc-workspace tc-general');box.append(make('h2','','Message ToothScout'),make('p','','For general questions, independent of application corrections.'));panel.append(box);
- const list=make('div','tc-thread-list');const status=make('p','tc-message','');const input=make('textarea','tc-input');input.placeholder='Write your general question to ToothScout';input.maxLength=5000;input.setAttribute('aria-label','General message to ToothScout');
+ document.querySelectorAll('.tc-nurse-unread-alert').forEach(e=>e.remove());
+ const box=make('section','tc-workspace tc-general');
+ box.id='tc-nurse-general-messages';
+ box.append(make('h2','','Message ToothScout'),make('p','','For general questions, independent of application corrections.'));
+ panel.append(box);
+ const alert=make('div','tc-nurse-unread-alert');alert.hidden=true;
+ alert.setAttribute('role','status');alert.setAttribute('aria-live','polite');
+ const alertLabel=make('strong','','New message from ToothScout');
+ const alertCount=make('span','','');
+ const read=make('button','tc-nurse-read-button','Read messages');read.type='button';
+ alert.append(alertLabel,alertCount,read);box.before(alert);
+ const list=make('div','tc-thread-list');const status=make('p','tc-message','');
+ const input=make('textarea','tc-input');input.placeholder='Write your general question to ToothScout';
+ input.maxLength=5000;input.setAttribute('aria-label','General message to ToothScout');
  const send=make('button','tc-send','Send general message');send.type='button';
- const load=async()=>{const {data,error}=await db.rpc('ts_general_messages_list',{p_nurse:nurse});if(error)throw error;list.replaceChildren();for(const row of data||[]){const item=make('article','tc-thread-item '+(row.sender_role==='admin'?'tc-from-admin':'tc-from-nurse'));item.append(make('strong','',row.sender_role==='admin'?'ToothScout':'You'),make('small','',new Date(row.created_at).toLocaleString('en-GB')),make('p','',row.body));list.append(item)}if(!data?.length)list.append(make('p','','No general messages yet.'));};
- send.onclick=async()=>{const body=input.value.trim();if(!body){status.textContent='Please enter a message.';return}send.disabled=true;try{const {error}=await db.rpc('ts_general_message_send',{p_nurse:nurse,p_body:body});if(error)throw error;input.value='';status.textContent='Message saved. ToothScout can now reply in the administrator inbox.';await load()}catch(e){status.textContent='Message not sent: '+e.message}finally{send.disabled=false}};
- box.append(list,input,send,status);try{await load()}catch(e){status.textContent='General messages unavailable: '+e.message+' (check database migration and permissions).';send.disabled=true}
+ const load=async()=>{
+  const {data,error}=await db.rpc('ts_general_messages_list',{p_nurse:nurse});if(error)throw error;
+  list.replaceChildren();for(const row of data||[]){
+   const item=make('article','tc-thread-item '+(row.sender_role==='admin'?'tc-from-admin':'tc-from-nurse'));
+   item.append(make('strong','',row.sender_role==='admin'?'ToothScout':'You'),
+    make('small','',new Date(row.created_at).toLocaleString('en-GB')),make('p','',row.body));list.append(item);
+  }
+  if(!data?.length)list.append(make('p','','No general messages yet.'));
+ };
+ const checkUnread=async()=>{
+  if(!box.isConnected)return;
+  const {data,error}=await db.rpc('ts_nurse_general_unread_count');
+  if(error){alert.hidden=true;console.warn('[ToothScout] Unread status unavailable:',error.message);return;}
+  const count=Math.max(0,Number(data)||0);
+  alert.hidden=count===0;
+  alertCount.textContent=count===1?'1 unread message':count+' unread messages';
+ };
+ read.onclick=async()=>{
+  read.disabled=true;
+  try{
+   await load(); // Never mark as read unless the conversation loaded successfully.
+   const {error}=await db.rpc('ts_nurse_general_mark_read');if(error)throw error;
+   await checkUnread();
+   box.scrollIntoView({behavior:'smooth',block:'start'});
+   list.focus({preventScroll:true});
+  }catch(e){status.textContent='Could not confirm messages as read: '+e.message}
+  finally{read.disabled=false}
+ };
+ list.tabIndex=-1;
+ send.onclick=async()=>{
+  const body=input.value.trim();if(!body){status.textContent='Please enter a message.';return}
+  send.disabled=true;try{
+   const {error}=await db.rpc('ts_general_message_send',{p_nurse:nurse,p_body:body});if(error)throw error;
+   input.value='';status.textContent='Message saved. ToothScout can now reply in the administrator inbox.';
+   await load();await checkUnread();
+  }catch(e){status.textContent='Message not sent: '+e.message}finally{send.disabled=false}
+ };
+ box.append(list,input,send,status);
+ try{await load();await checkUnread()}catch(e){status.textContent='General messages unavailable: '+e.message;send.disabled=true}
+ // Only one polling loop for the currently mounted panel. No extra subscriptions.
+ const poll=()=>{if(!box.isConnected){clearInterval(timer);return}if(!document.hidden)checkUnread().catch(console.warn)};
+ const timer=setInterval(poll,30000);
 }

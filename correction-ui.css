@@ -24,3 +24,10 @@
 
 /* ToothScout availability and general messaging */
 .tc-wide{grid-column:1/-1}.tc-general{background:linear-gradient(150deg,#f8fdfc,#fff);border-color:#a9dcd6}.tc-general .tc-thread-list{max-height:440px}.tc-radius{height:26px;background:linear-gradient(#d7e9ea,#d7e9ea) center/100% 6px no-repeat;appearance:none;-webkit-appearance:none;border:0;padding:0;min-height:26px}.tc-radius::-webkit-slider-runnable-track{height:6px;background:transparent}.tc-radius::-webkit-slider-thumb{margin-top:-8px}.tc-radius-ticks span{flex:0 0 auto}.tc-choice-row .tc-choice{min-height:42px}.tc-choice-row .tc-choice:focus-visible{outline:3px solid #007d77;outline-offset:2px}
+
+/* Nurse onboarding unread general-message alert */
+.tc-nurse-unread-alert{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:18px auto;max-width:1120px;padding:17px 20px;background:#e4fbf7;border:2px solid #00a99d;border-radius:16px;color:#063746;box-shadow:0 0 0 3px #00a99d18;animation:tc-nurse-alert-pulse 2.5s ease-in-out infinite}
+.tc-nurse-unread-alert[hidden]{display:none!important}.tc-nurse-unread-alert strong{font-size:17px}.tc-nurse-unread-alert span{font-size:14px;font-weight:700}.tc-nurse-read-button{margin-left:auto;border:0;border-radius:10px;background:#007f79;color:#fff;padding:12px 18px;font:800 14px inherit;cursor:pointer}.tc-nurse-read-button:focus-visible{outline:3px solid #e4aa37;outline-offset:3px}.tc-nurse-read-button:disabled{opacity:.6;cursor:wait}
+@keyframes tc-nurse-alert-pulse{50%{box-shadow:0 0 0 9px #00a99d22}}
+@media(prefers-reduced-motion:reduce){.tc-nurse-unread-alert{animation:none}}
+@media(max-width:600px){.tc-nurse-read-button{margin-left:0;width:100%}}
